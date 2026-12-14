@@ -18,3 +18,8 @@ data/
 # keys
 *.pem
 *.key
+*.tfplan
+crash.log
+# kubeconfig copied from the cluster
+kubeconfig*
+*.kubeconfig
