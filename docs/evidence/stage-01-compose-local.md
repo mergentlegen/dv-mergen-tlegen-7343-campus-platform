@@ -16,10 +16,12 @@ $ curl -s localhost:8000/info
 $ curl -s -X POST localhost:8000/api/routes -d '{"title":"Bus 12: Airport - Center",...}' ; curl -s localhost:8000/api/routes
 [{"title":"Bus 12: Airport - Center","description":"every 15 min","id":1,"created_at":"2026-12-14T16:26:12","attachment_name":null}]
 
-$ curl -s -X POST localhost:8000/api/admin/check-password -d '{"password":"Tram12Route45"}'   # 13 chars, no symbol
+# example value 1: Tram12Route45 (13 chars, no symbol) -> must pass
+$ curl -s -X POST localhost:8000/api/admin/check-password -d @example1.json
 {"ok":true,"min_length":13,"require_symbol":false,"rules":{"min_length":true,"has_upper":true,"has_lower":true,"has_digit":true,"has_symbol":false,"not_common":true}}
 
-$ curl -s -X POST localhost:8000/api/admin/check-password -d '{"password":"Tram12Route4"}'    # 12 chars
+# example value 2: Tram12Route4 (12 chars) -> must fail
+$ curl -s -X POST localhost:8000/api/admin/check-password -d @example2.json
 {"ok":false,"min_length":13,"require_symbol":false,"rules":{"min_length":false,"has_upper":true,"has_lower":true,"has_digit":true,"has_symbol":false,"not_common":true}}
 
 $ curl -s localhost:8000/metrics | grep -E "^(routes_total|db_up)"
