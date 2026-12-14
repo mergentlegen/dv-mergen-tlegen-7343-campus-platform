@@ -33,30 +33,30 @@ def test_home_and_info_show_owner(client):
     assert info["db_engine"] == "sqlite"
 
 
-def test_items_crud(client):
-    r = client.post("/api/items", json={"title": "Lab 1", "description": "docker"})
+def test_routes_crud(client):
+    r = client.post("/api/routes", json={"title": "Lab 1", "description": "docker"})
     assert r.status_code == 201
-    item_id = r.json()["id"]
-    assert client.get(f"/api/items/{item_id}").json()["title"] == "Lab 1"
-    r = client.put(f"/api/items/{item_id}", json={"title": "Lab 1 v2"})
+    route_id = r.json()["id"]
+    assert client.get(f"/api/routes/{route_id}").json()["title"] == "Lab 1"
+    r = client.put(f"/api/routes/{route_id}", json={"title": "Lab 1 v2"})
     assert r.json()["title"] == "Lab 1 v2"
-    assert len(client.get("/api/items").json()) == 1
-    assert client.delete(f"/api/items/{item_id}").status_code == 204
-    assert client.get(f"/api/items/{item_id}").status_code == 404
+    assert len(client.get("/api/routes").json()) == 1
+    assert client.delete(f"/api/routes/{route_id}").status_code == 204
+    assert client.get(f"/api/routes/{route_id}").status_code == 404
 
 
 def test_attachment_roundtrip(client):
-    item_id = client.post("/api/items", json={"title": "with file"}).json()["id"]
-    r = client.post(f"/api/items/{item_id}/attachment", files={"file": ("a.txt", b"hello", "text/plain")})
+    route_id = client.post("/api/routes", json={"title": "with file"}).json()["id"]
+    r = client.post(f"/api/routes/{route_id}/attachment", files={"file": ("a.txt", b"hello", "text/plain")})
     assert r.json()["attachment_name"] == "a.txt"
-    assert client.get(f"/api/items/{item_id}/attachment").content == b"hello"
+    assert client.get(f"/api/routes/{route_id}/attachment").content == b"hello"
 
 
 def test_metrics(client):
-    client.post("/api/items", json={"title": "m"})
+    client.post("/api/routes", json={"title": "m"})
     body = client.get("/metrics").text
     assert "http_requests_total" in body
-    assert "items_total 1.0" in body
+    assert "routes_total 1.0" in body
     assert "db_up 1.0" in body
 
 
@@ -66,6 +66,20 @@ def test_password_checker(client):
     assert weak["rules"]["not_common"] is False
     assert check_password("Str0ng!Passw0rd#2026")["ok"] is True
     assert check_password("Short1!", min_length=12)["rules"]["min_length"] is False
+
+
+def test_password_policy_variant(client):
+    """Variant: min length 13, symbol not required."""
+
+    def check(pw):
+        return client.post("/api/admin/check-password", json={"password": pw}).json()
+
+    assert check("Tram12Route45")["ok"] is True  # 13 chars, no symbol -> accepted
+    assert check("Tram12Route4")["ok"] is False  # 12 chars -> too short
+    assert check("tram12route45")["ok"] is False  # no upper case
+    r = check("Bus!Line2026x")
+    assert r["ok"] is True and r["min_length"] == 13 and r["require_symbol"] is False
+    assert check_password("Tram12Route45", require_symbol=True)["ok"] is False
 
 
 def test_secret_key_required(monkeypatch):

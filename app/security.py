@@ -12,7 +12,7 @@ COMMON_PASSWORDS = {
 # fmt: on
 
 
-def check_password(password: str, min_length: int = 12) -> dict:
+def check_password(password: str, min_length: int = 13, require_symbol: bool = False) -> dict:
     rules = {
         "min_length": len(password) >= min_length,
         "has_upper": any(c.isupper() for c in password),
@@ -21,4 +21,6 @@ def check_password(password: str, min_length: int = 12) -> dict:
         "has_symbol": any(c in string.punctuation for c in password),
         "not_common": password.lower() not in COMMON_PASSWORDS,
     }
-    return {"ok": all(rules.values()), "min_length": min_length, "rules": rules}
+    # A symbol is reported but only enforced when the policy requires it.
+    enforced = {k: v for k, v in rules.items() if k != "has_symbol" or require_symbol}
+    return {"ok": all(enforced.values()), "min_length": min_length, "require_symbol": require_symbol, "rules": rules}

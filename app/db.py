@@ -11,8 +11,8 @@ class Base(DeclarativeBase):
     pass
 
 
-class Item(Base):
-    __tablename__ = "items"
+class Route(Base):
+    __tablename__ = "routes"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     title: Mapped[str] = mapped_column(String(200))
@@ -45,6 +45,6 @@ class Database:
         except Exception:
             return False
 
-    def count_items(self) -> int:
+    def count_routes(self) -> int:
         with self.session() as s:
-            return s.scalar(select(func.count()).select_from(Item)) or 0
+            return s.scalar(select(func.count()).select_from(Route)) or 0
