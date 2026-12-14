@@ -1,8 +1,6 @@
 # Transport routes — dv-mergen-tlegen-7343 campus platform
 
-> **Theme: Transport routes.** The app stores public-transport routes (name + description). Everything around it — AWS (Terraform), k3s, self-hosted MySQL, secrets, CI/CD, monitoring and logging — is the project. Progress: [`docs/PROGRESS.md`](docs/PROGRESS.md).
-
-> Built from the **CSS4003 DevOps 2 final project template** (Narxoz University).
+> **CSS4003 DevOps 2 — Final Project template (Narxoz University).** Click **“Use this template”** to create your own public repo.
 > Assignment: [final-project.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project.pdf) · Rubric: [final-project-rubric.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-rubric.pdf) · Report template: [final-project-report-template.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-report-template.pdf) · Free tier guide: [free-tier-guide.pdf](https://weeebdev-edu.github.io/css4003/pdfs/free-tier-guide.pdf)
 
 
@@ -18,7 +16,7 @@ requirements and your personal variant.
 ## What the app does
 
 - Stores **transport routes** (title, description) in a relational database:
-  **MySQL** in this project (PostgreSQL also supported).
+  **PostgreSQL** or **MySQL**.
 - Stores **attachments** in object storage: a local folder, **Amazon S3** or
   **Google Cloud Storage**.
 - Optionally records every write as an event in **ClickHouse** (analytics).
@@ -31,7 +29,7 @@ You need Docker with Compose.
 
 ```bash
 cp .env.example .env            # edit the values; never commit .env
-docker compose up --build       # app + MySQL
+docker compose up --build       # app + PostgreSQL
 curl localhost:8000/readyz      # {"ready":true,...}
 curl -X POST localhost:8000/api/routes -H 'content-type: application/json' -d '{"title":"Bus 12: Airport - Center"}'
 ```
@@ -39,8 +37,8 @@ curl -X POST localhost:8000/api/routes -H 'content-type: application/json' -d '{
 Other local setups:
 
 ```bash
-# PostgreSQL instead of MySQL: switch DB_URL in .env to the postgresql line, then
-docker compose --profile postgres up --build
+# MySQL instead of PostgreSQL: switch DB_URL in .env to the mysql line, then
+docker compose --profile mysql up --build
 # ClickHouse analytics: uncomment CLICKHOUSE_URL in .env, then
 docker compose --profile clickhouse up --build
 # Prometheus (:9090) + Grafana (:3000, admin / GRAFANA_ADMIN_PASSWORD) with a ready dashboard
@@ -90,7 +88,7 @@ Never put access keys in the image, the repo or `.env` files you commit.
 | `GET /readyz` | Readiness: database and storage reachable, else **503** |
 | `GET /metrics` | Prometheus: `http_requests_total`, `http_request_duration_seconds`, `routes_total`, `db_up` |
 | `GET/POST /api/routes` | List (with `limit`, `offset`) / create routes |
-| `GET/PUT/DELETE /api/routes/{id}` | Read / update / delete one item |
+| `GET/PUT/DELETE /api/routes/{id}` | Read / update / delete one route |
 | `POST/GET /api/routes/{id}/attachment` | Upload / download a file (multipart field `file`, max 10 MB) |
 | `POST /api/admin/check-password` | `{"password": "..."}` → which policy rules pass |
 
