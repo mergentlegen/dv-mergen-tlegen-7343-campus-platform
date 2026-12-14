@@ -8,7 +8,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 
 | Stage | Issue | PRs | Status | Date |
 |---|---|---|---|---|
-| 1. Repo, theme, compose | #1 | — | in progress | 2026-12-14 |
+| 1. Repo, theme, compose | #1 | #12, #13 | PRs open, CI green — waiting for merge | 2026-12-14 |
 | 2. CI gates | #2 | — | — | |
 | 3. Terraform | #3 | — | — | |
 | 4. k3s app + MySQL | #4 | — | — | |
@@ -44,9 +44,9 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [ ] instance profile, no cloud keys on VM / pods
 
 ### 4. Docker & registry (1.5)
-- [ ] multi-stage non-root image, size reported, `id` output
+- [~] multi-stage non-root image: ~111 MiB, user `app` (uid 10001) — `docs/evidence/stage-01-compose-local.md` (PR #13); `id` inside pod later
 - [ ] ECR tags: git SHA + semver, never `latest`
-- [ ] `compose.yaml` works locally (app + MySQL)
+- [x] `compose.yaml` works locally (app + MySQL) — `docs/evidence/stage-01-compose-local.md` (PR #13)
 
 ### 5. Orchestration (2.5)
 - [ ] k3s single node built by Terraform/user data
@@ -62,7 +62,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [ ] MySQL self-hosted
 - [ ] `admin` / `app_rw` / `app_ro`; app_ro can't INSERT, app_rw can't DROP
 - [ ] `validate_password` length 13, no special char required
-- [ ] `/api/admin/check-password` enforces 13 / no symbol
+- [x] `/api/admin/check-password` enforces 13 / no symbol — PR #13, test `test_password_policy_variant`
 - [ ] backups to S3 on schedule, lifecycle 14 days
 - [ ] restore tested (drop → restore → data back)
 
@@ -106,7 +106,12 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [x] no real secret in history / images / CI logs (check every PR with gitleaks)
 - [ ] DB not reachable from internet (prove in stage 3/4)
 - [x] no managed DB
-- [~] variant parameters visible everywhere (theme/policy in stage 1, rest per stage)
+- [~] variant parameters visible everywhere (theme + app policy done in PR #13, rest per stage)
+
+## Notes for next stages
+- Dependabot alert: `pytest < 9.0.3` (GHSA-6w46-j5rx-g56g, medium) — will surface in pip-audit (stage 2).
+- Required check is `test`; when CI jobs are renamed in stage 2, update branch protection contexts.
+- After a merge, the other open PR must be updated with main (strict checks).
 
 ## Other
 - [x] AWS budgets: zero-spend + $20 monthly (50/80/100%)
