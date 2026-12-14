@@ -1,0 +1,113 @@
+# PROGRESS — checklist by rubric
+
+Deadline: everything done by **2026-12-17**, defence **2026-12-19**.
+Legend: `[x]` done with evidence · `[~]` in progress / partial · `[ ]` not started.
+Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
+
+## Stage log
+
+| Stage | Issue | PRs | Status | Date |
+|---|---|---|---|---|
+| 1. Repo, theme, compose | #1 | — | in progress | 2026-12-14 |
+| 2. CI gates | #2 | — | — | |
+| 3. Terraform | #3 | — | — | |
+| 4. k3s app + MySQL | #4 | — | — | |
+| 5. DB roles, backups | #5 | — | — | |
+| 6. Secrets (SSM → ESO) | #6 | — | — | |
+| 7. Monitoring | #7 | — | — | |
+| 8. Logging | #8 | — | — | |
+| 9. CD, releases | #9 | — | — | |
+| 10. Ops scripts | #10 | — | — | |
+| 11. Docs, report | #11 | — | — | |
+
+## Report areas (20 pts)
+
+### 1. Linux operations (1)
+- [ ] `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh` with `set -euo pipefail`, usage, non-zero exit codes
+- [ ] backups scheduled at `26 2 * * *` UTC
+- [ ] VM bootstrap automated (user data)
+- [ ] README troubleshooting section
+
+### 2. Git workflow (1.5)
+- [x] `main` protected: PR required, check `test` required, no force-push, admins included — `docs/evidence/stage-01-repo-setup.md`
+- [x] squash-only merges, secret scanning + push protection
+- [ ] ≥ 8 merged PRs over several days (now: 0)
+- [ ] conventional commit PR titles
+- [ ] ≥ 3 semver tags + GitHub Releases + `CHANGELOG.md`
+- [x] `.gitignore` covers `.env`, `*.tfstate*`, `.terraform/`, `*.tfvars`, `*.pem`, `*.key`
+- [ ] gitleaks clean on full history (in CI)
+
+### 3. Cloud & network (1.5)
+- [ ] VPC `10.96.0.0/16`, public + private subnet
+- [ ] only 80/443 open; access via SSM, no SSH
+- [ ] MySQL unreachable from the internet — failed connection from laptop
+- [ ] instance profile, no cloud keys on VM / pods
+
+### 4. Docker & registry (1.5)
+- [ ] multi-stage non-root image, size reported, `id` output
+- [ ] ECR tags: git SHA + semver, never `latest`
+- [ ] `compose.yaml` works locally (app + MySQL)
+
+### 5. Orchestration (2.5)
+- [ ] k3s single node built by Terraform/user data
+- [ ] Deployment ≥ 2 replicas, requests/limits, liveness `/healthz`, readiness `/readyz`
+- [ ] Service + Traefik Ingress, reachable by URL
+- [ ] HPA CPU 50% scaling under load
+- [ ] ConfigMap + Secret (from SSM via ESO)
+- [ ] MySQL StatefulSet + PVC
+- [ ] zero-error rolling update + rollback
+- [ ] manifests in `k8s/`
+
+### 6. Database, roles, backups (2)
+- [ ] MySQL self-hosted
+- [ ] `admin` / `app_rw` / `app_ro`; app_ro can't INSERT, app_rw can't DROP
+- [ ] `validate_password` length 13, no special char required
+- [ ] `/api/admin/check-password` enforces 13 / no symbol
+- [ ] backups to S3 on schedule, lifecycle 14 days
+- [ ] restore tested (drop → restore → data back)
+
+### 7. Secret management (1.5)
+- [ ] all secrets in SSM Parameter Store SecureString
+- [ ] delivered by External Secrets Operator
+- [ ] rotation shown
+
+### 8. Security checks (1.5)
+- [ ] gitleaks · Trivy image HIGH/CRITICAL · pip-audit · IaC scan · password-policy job — all blocking
+- [ ] one PR blocked by a gate + fix
+
+### 9. Monitoring (1.5)
+- [ ] Prometheus scrapes app, node, mysqld-exporter
+- [ ] Grafana RED dashboard JSON in repo
+- [ ] alerts: 5xx > 1%, p95 > 500 ms, + one more; one fired on purpose
+
+### 10. Logging (1)
+- [ ] Fluent Bit → CloudWatch Logs, retention 7 days (why)
+- [ ] query following one `request_id`
+
+### 11. CI/CD (2)
+- [ ] PR CI · CD on main (SHA tag) · release on `v*` via `prod` approval
+- [ ] documented rollback
+- [ ] OIDC, no long-lived keys
+- [x] Environment `prod` with required reviewer, tags `v*` only
+
+### 12. IaC (1.5)
+- [ ] Terraform: network, VM/k3s, ECR, buckets+lifecycle, SG, secret placeholders
+- [ ] clean plan after apply; variables/outputs documented
+- [ ] destroy + apply proof
+- [ ] state not in git
+
+### 13. Documentation (1)
+- [ ] README: diagram, deploy from zero, rollback, links, video
+- [ ] ≥ 4 ADRs
+- [ ] cost estimate + teardown proof
+- [ ] demo video 3–5 min
+
+## Penalties — must stay clean
+- [x] no real secret in history / images / CI logs (check every PR with gitleaks)
+- [ ] DB not reachable from internet (prove in stage 3/4)
+- [x] no managed DB
+- [~] variant parameters visible everywhere (theme/policy in stage 1, rest per stage)
+
+## Other
+- [x] AWS budgets: zero-spend + $20 monthly (50/80/100%)
+- [x] working as IAM user `dv-mergen-tlegen-7343-admin`, not root
