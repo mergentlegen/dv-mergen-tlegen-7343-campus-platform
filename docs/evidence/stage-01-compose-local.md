@@ -1,0 +1,33 @@
+# Stage 1 evidence — local compose (app + MySQL)
+
+Captured: 2026-12-14 16:26 UTC. `.env` was generated locally with random values (gitignored, deleted after the run).
+
+```console
+$ docker compose up --build -d && docker compose ps
+app  campus-app:dev  Up 6 seconds (healthy)
+mysql  mysql:8.4.6  Up 17 seconds (healthy)
+
+$ curl -s localhost:8000/readyz
+{"ready":true,"checks":{"db":true,"storage":true}}
+
+$ curl -s localhost:8000/info
+{"app":"Transport routes","owner":"Mergen Tlegen (dv-mergen-tlegen-7343)","version":"dev","git_sha":"","hostname":"77398b51eec7","db_engine":"mysql","storage_backend":"local","analytics":false}
+
+$ curl -s -X POST localhost:8000/api/routes -d '{"title":"Bus 12: Airport - Center",...}' ; curl -s localhost:8000/api/routes
+[{"title":"Bus 12: Airport - Center","description":"every 15 min","id":1,"created_at":"2026-12-14T16:26:12","attachment_name":null}]
+
+$ curl -s -X POST localhost:8000/api/admin/check-password -d '{"password":"Tram12Route45"}'   # 13 chars, no symbol
+{"ok":true,"min_length":13,"require_symbol":false,"rules":{"min_length":true,"has_upper":true,"has_lower":true,"has_digit":true,"has_symbol":false,"not_common":true}}
+
+$ curl -s -X POST localhost:8000/api/admin/check-password -d '{"password":"Tram12Route4"}'    # 12 chars
+{"ok":false,"min_length":13,"require_symbol":false,"rules":{"min_length":false,"has_upper":true,"has_lower":true,"has_digit":true,"has_symbol":false,"not_common":true}}
+
+$ curl -s localhost:8000/metrics | grep -E "^(routes_total|db_up)"
+routes_total 1.0
+db_up 1.0
+
+$ docker image inspect campus-app:dev --format "{{.Size}} {{.Config.User}}"
+116387111 bytes, user=app
+```
+
+Final image ≈ 111 MiB (python:3.12-slim multi-stage), runs as non-root user `app` (uid 10001).

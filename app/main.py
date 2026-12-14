@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from .analytics import Analytics
 from .config import ConfigError, Settings, load_settings
-from .db import Database, Item
+from .db import Database, Route
 from .logs import setup_logging
 from .security import check_password
 from .storage import make_storage
@@ -25,12 +25,12 @@ log = logging.getLogger("campus")
 HOSTNAME = socket.gethostname()
 
 
-class ItemIn(BaseModel):
+class RouteIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=5000)
 
 
-class ItemOut(ItemIn):
+class RouteOut(RouteIn):
     id: int
     created_at: str
     attachment_name: str | None = None
@@ -40,13 +40,13 @@ class PasswordIn(BaseModel):
     password: str
 
 
-def to_out(item: Item) -> ItemOut:
-    return ItemOut(
-        id=item.id,
-        title=item.title,
-        description=item.description,
-        created_at=item.created_at.isoformat(),
-        attachment_name=item.attachment_name,
+def to_out(route: Route) -> RouteOut:
+    return RouteOut(
+        id=route.id,
+        title=route.title,
+        description=route.description,
+        created_at=route.created_at.isoformat(),
+        attachment_name=route.attachment_name,
     )
 
 
@@ -60,7 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     registry = CollectorRegistry()
     requests_total = Counter("http_requests_total", "HTTP requests", ["method", "route", "status"], registry=registry)
     latency = Histogram("http_request_duration_seconds", "Request latency", ["method", "route"], registry=registry)
-    items_total = Gauge("items_total", "Items stored in the database", registry=registry)
+    routes_total = Gauge("routes_total", "Routes stored in the database", registry=registry)
     db_up = Gauge("db_up", "1 if the database answers", registry=registry)
 
     @asynccontextmanager
@@ -139,80 +139,80 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         up = db.ping()
         db_up.set(1 if up else 0)
         if up:
-            items_total.set(db.count_items())
+            routes_total.set(db.count_routes())
         return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
 
-    @app.get("/api/items", response_model=list[ItemOut])
-    def list_items(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0)):
+    @app.get("/api/routes", response_model=list[RouteOut])
+    def list_routes(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0)):
         with db.session() as s:
-            rows = s.scalars(select(Item).order_by(Item.id).limit(limit).offset(offset)).all()
+            rows = s.scalars(select(Route).order_by(Route.id).limit(limit).offset(offset)).all()
             return [to_out(i) for i in rows]
 
-    @app.post("/api/items", response_model=ItemOut, status_code=201)
-    def create_item(body: ItemIn):
+    @app.post("/api/routes", response_model=RouteOut, status_code=201)
+    def create_route(body: RouteIn):
         with db.session() as s:
-            item = Item(title=body.title, description=body.description)
-            s.add(item)
+            route = Route(title=body.title, description=body.description)
+            s.add(route)
             s.commit()
-            app.state.analytics.record("create", item.id)
-            return to_out(item)
+            app.state.analytics.record("create", route.id)
+            return to_out(route)
 
-    def get_or_404(s, item_id: int) -> Item:
-        item = s.get(Item, item_id)
-        if not item:
-            raise HTTPException(404, "item not found")
-        return item
+    def get_or_404(s, route_id: int) -> Route:
+        route = s.get(Route, route_id)
+        if not route:
+            raise HTTPException(404, "route not found")
+        return route
 
-    @app.get("/api/items/{item_id}", response_model=ItemOut)
-    def get_item(item_id: int):
+    @app.get("/api/routes/{route_id}", response_model=RouteOut)
+    def get_route(route_id: int):
         with db.session() as s:
-            return to_out(get_or_404(s, item_id))
+            return to_out(get_or_404(s, route_id))
 
-    @app.put("/api/items/{item_id}", response_model=ItemOut)
-    def update_item(item_id: int, body: ItemIn):
+    @app.put("/api/routes/{route_id}", response_model=RouteOut)
+    def update_route(route_id: int, body: RouteIn):
         with db.session() as s:
-            item = get_or_404(s, item_id)
-            item.title, item.description = body.title, body.description
+            route = get_or_404(s, route_id)
+            route.title, route.description = body.title, body.description
             s.commit()
-            app.state.analytics.record("update", item.id)
-            return to_out(item)
+            app.state.analytics.record("update", route.id)
+            return to_out(route)
 
-    @app.delete("/api/items/{item_id}", status_code=204)
-    def delete_item(item_id: int):
+    @app.delete("/api/routes/{route_id}", status_code=204)
+    def delete_route(route_id: int):
         with db.session() as s:
-            s.delete(get_or_404(s, item_id))
+            s.delete(get_or_404(s, route_id))
             s.commit()
-            app.state.analytics.record("delete", item_id)
+            app.state.analytics.record("delete", route_id)
         return Response(status_code=204)
 
-    @app.post("/api/items/{item_id}/attachment", response_model=ItemOut)
-    async def upload(item_id: int, file: UploadFile):
+    @app.post("/api/routes/{route_id}/attachment", response_model=RouteOut)
+    async def upload(route_id: int, file: UploadFile):
         data = await file.read()
         if len(data) > 10 * 1024 * 1024:
             raise HTTPException(413, "file too large (max 10 MB)")
         with db.session() as s:
-            item = get_or_404(s, item_id)
-            key = f"items/{item_id}/{uuid.uuid4().hex}"
+            route = get_or_404(s, route_id)
+            key = f"routes/{route_id}/{uuid.uuid4().hex}"
             storage.put(key, data, file.content_type or "application/octet-stream")
-            item.attachment_key, item.attachment_name = key, file.filename
-            item.attachment_type = file.content_type
+            route.attachment_key, route.attachment_name = key, file.filename
+            route.attachment_type = file.content_type
             s.commit()
-            app.state.analytics.record("attach", item.id)
-            return to_out(item)
+            app.state.analytics.record("attach", route.id)
+            return to_out(route)
 
-    @app.get("/api/items/{item_id}/attachment")
-    def download(item_id: int):
+    @app.get("/api/routes/{route_id}/attachment")
+    def download(route_id: int):
         with db.session() as s:
-            item = get_or_404(s, item_id)
-            if not item.attachment_key:
+            route = get_or_404(s, route_id)
+            if not route.attachment_key:
                 raise HTTPException(404, "no attachment")
-            data = storage.get(item.attachment_key)
-            headers = {"content-disposition": f'attachment; filename="{item.attachment_name}"'}
-            return Response(data, media_type=item.attachment_type or "application/octet-stream", headers=headers)
+            data = storage.get(route.attachment_key)
+            headers = {"content-disposition": f'attachment; filename="{route.attachment_name}"'}
+            return Response(data, media_type=route.attachment_type or "application/octet-stream", headers=headers)
 
     @app.post("/api/admin/check-password")
     def password_policy(body: PasswordIn):
-        return check_password(body.password, settings.password_min_length)
+        return check_password(body.password, settings.password_min_length, settings.password_require_symbol)
 
     return app
 

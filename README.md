@@ -1,6 +1,8 @@
-# campus-app — final project template
+# Transport routes — dv-mergen-tlegen-7343 campus platform
 
-> **CSS4003 DevOps 2 — Final Project template (Narxoz University).** Click **“Use this template”** to create your own public repo.
+> **Theme: Transport routes.** The app stores public-transport routes (name + description). Everything around it — AWS (Terraform), k3s, self-hosted MySQL, secrets, CI/CD, monitoring and logging — is the project. Progress: [`docs/PROGRESS.md`](docs/PROGRESS.md).
+
+> Built from the **CSS4003 DevOps 2 final project template** (Narxoz University).
 > Assignment: [final-project.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project.pdf) · Rubric: [final-project-rubric.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-rubric.pdf) · Report template: [final-project-report-template.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-report-template.pdf) · Free tier guide: [free-tier-guide.pdf](https://weeebdev-edu.github.io/css4003/pdfs/free-tier-guide.pdf)
 
 
@@ -15,8 +17,8 @@ requirements and your personal variant.
 
 ## What the app does
 
-- Stores **items** (title, description) in a relational database:
-  **PostgreSQL** or **MySQL**.
+- Stores **transport routes** (title, description) in a relational database:
+  **MySQL** in this project (PostgreSQL also supported).
 - Stores **attachments** in object storage: a local folder, **Amazon S3** or
   **Google Cloud Storage**.
 - Optionally records every write as an event in **ClickHouse** (analytics).
@@ -29,16 +31,16 @@ You need Docker with Compose.
 
 ```bash
 cp .env.example .env            # edit the values; never commit .env
-docker compose up --build       # app + PostgreSQL
+docker compose up --build       # app + MySQL
 curl localhost:8000/readyz      # {"ready":true,...}
-curl -X POST localhost:8000/api/items -H 'content-type: application/json' -d '{"title":"hello"}'
+curl -X POST localhost:8000/api/routes -H 'content-type: application/json' -d '{"title":"Bus 12: Airport - Center"}'
 ```
 
 Other local setups:
 
 ```bash
-# MySQL instead of PostgreSQL: switch DB_URL in .env to the mysql line, then
-docker compose --profile mysql up --build
+# PostgreSQL instead of MySQL: switch DB_URL in .env to the postgresql line, then
+docker compose --profile postgres up --build
 # ClickHouse analytics: uncomment CLICKHOUSE_URL in .env, then
 docker compose --profile clickhouse up --build
 # Prometheus (:9090) + Grafana (:3000, admin / GRAFANA_ADMIN_PASSWORD) with a ready dashboard
@@ -66,11 +68,12 @@ secrets are mounted).
 | `CLICKHOUSE_URL` | no | `clickhouse://analytics:PW@clickhouse:8123/campus` | Enables the ClickHouse events table. |
 | `STORAGE_BACKEND` | no | `local` · `s3` · `gcs` | Where attachments go. |
 | `BUCKET` | for s3/gcs | `ivanov-230103-files` | Bucket name (or a folder for `local`). |
-| `APP_NAME` | no | `campus-app` | Shown on the home page. |
+| `APP_NAME` | no | `Transport routes` | Shown on the home page. |
 | `APP_OWNER` | no | `Ivanov Ivan (230103001)` | **Put your name and ID here.** Shown on `/` and `/info`. |
 | `APP_VERSION`, `GIT_SHA` | no | set by your CI | Shown on `/info`; useful to prove which release is running. |
 | `LOG_LEVEL`, `LOG_FORMAT` | no | `INFO`, `json` | Logging. Keep JSON in production. |
-| `PASSWORD_MIN_LENGTH` | no | `12` | Used by the password checker. |
+| `PASSWORD_MIN_LENGTH` | no | `13` | Used by the password checker. |
+| `PASSWORD_REQUIRE_SYMBOL` | no | `false` | Whether the checker requires a symbol. |
 
 Cloud credentials are **not** configured here. boto3 (AWS) and
 google-cloud-storage (GCP) use their default credential chains: an instance
@@ -85,10 +88,10 @@ Never put access keys in the image, the repo or `.env` files you commit.
 | `GET /info` | JSON: version, git sha, hostname, db engine, storage backend |
 | `GET /healthz` | Liveness: the process is up (no dependencies checked) |
 | `GET /readyz` | Readiness: database and storage reachable, else **503** |
-| `GET /metrics` | Prometheus: `http_requests_total`, `http_request_duration_seconds`, `items_total`, `db_up` |
-| `GET/POST /api/items` | List (with `limit`, `offset`) / create items |
-| `GET/PUT/DELETE /api/items/{id}` | Read / update / delete one item |
-| `POST/GET /api/items/{id}/attachment` | Upload / download a file (multipart field `file`, max 10 MB) |
+| `GET /metrics` | Prometheus: `http_requests_total`, `http_request_duration_seconds`, `routes_total`, `db_up` |
+| `GET/POST /api/routes` | List (with `limit`, `offset`) / create routes |
+| `GET/PUT/DELETE /api/routes/{id}` | Read / update / delete one item |
+| `POST/GET /api/routes/{id}/attachment` | Upload / download a file (multipart field `file`, max 10 MB) |
 | `POST /api/admin/check-password` | `{"password": "..."}` → which policy rules pass |
 
 Interactive API docs: `http://localhost:8000/docs`.
