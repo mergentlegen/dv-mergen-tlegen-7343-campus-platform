@@ -19,5 +19,7 @@ Supply chain of the pipeline itself: GitHub actions are pinned to commit SHAs; g
 | Gate | Exception | Reason | Review |
 |---|---|---|---|
 | `image-scan` | `--ignore-unfixed`: HIGH findings in Debian 13 base packages with status `affected` / `fix_deferred` and no fixed version (util-linux, ncurses, sqlite3, systemd libs, dpkg, perl-base, acl). | There is no patched package to upgrade to; the Dockerfile already runs `apt-get upgrade` on every build, so a fix is picked up as soon as Debian ships it and the gate then enforces it. None of these tools is used by the app at runtime (no mount/login/nsenter in a non-root container). | Re-checked on every build; any finding that gets a fix fails the gate. |
+| `iac-scan` | AWS-0104 (CRITICAL): node security group allows all outbound traffic — `terraform/network.tf`, inline `#trivy:ignore`. | No NAT gateway and no VPC endpoints (cost). The node must reach SSM, ECR, S3, k3s/Helm downloads over HTTPS. Inbound stays limited to 80/443. | Revisit if VPC endpoints are added. |
+| `iac-scan` | AWS-0132 (HIGH): S3 buckets use SSE-S3 (AES256) instead of a customer-managed KMS key — `terraform/s3.tf`. | Data is still encrypted at rest; a CMK costs $1/month per key plus requests and adds nothing for this project's threat model. Buckets are private, TLS-only, public access blocked. | — |
 
 No other exceptions.

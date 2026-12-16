@@ -10,7 +10,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 |---|---|---|---|---|
 | 1. Repo, theme, compose | #1 | #12, #13 | done | 2026-12-14 |
 | 2. CI gates | #2 | #14 | done (blocked run + fix in #14) | 2026-12-16 |
-| 3. Terraform | #3 | — | — | |
+| 3. Terraform | #3 | #15 | done (applied 2026-12-16) | 2026-12-16 |
 | 4. k3s app + MySQL | #4 | — | — | |
 | 5. DB roles, backups | #5 | — | — | |
 | 6. Secrets (SSM → ESO) | #6 | — | — | |
@@ -25,7 +25,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 ### 1. Linux operations (1)
 - [ ] `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh` with `set -euo pipefail`, usage, non-zero exit codes
 - [ ] backups scheduled at `26 2 * * *` UTC
-- [ ] VM bootstrap automated (user data)
+- [x] VM bootstrap automated (user data installs k3s + ECR credential provider) — `docs/evidence/stage-03-terraform.md`
 - [ ] README troubleshooting section
 
 ### 2. Git workflow (1.5)
@@ -38,10 +38,10 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [x] gitleaks clean on full history — CI job `gitleaks` (`fetch-depth: 0`), `docs/evidence/stage-02-ci-gates.md`
 
 ### 3. Cloud & network (1.5)
-- [ ] VPC `10.96.0.0/16`, public + private subnet
-- [ ] only 80/443 open; access via SSM, no SSH
-- [ ] MySQL unreachable from the internet — failed connection from laptop
-- [ ] instance profile, no cloud keys on VM / pods
+- [x] VPC `10.96.0.0/16`, public `10.96.1.0/24` + private `10.96.2.0/24` — `docs/evidence/stage-03-terraform.md`
+- [x] only 80/443 open; access via SSM, no SSH key, 22/6443/3306 closed from laptop — `docs/evidence/stage-03-terraform.md`
+- [~] MySQL unreachable from the internet — 3306 closed at SG (stage 3); repeat with a real mysql client once MySQL runs (stage 4)
+- [~] instance profile, no cloud keys on VM — `docs/evidence/stage-03-terraform.md`; pods: check in stage 4/6
 
 ### 4. Docker & registry (1.5)
 - [~] multi-stage non-root image: ~111 MiB, user `app` (uid 10001) — `docs/evidence/stage-01-compose-local.md` (PR #13); `id` inside pod later
@@ -49,7 +49,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [x] `compose.yaml` works locally (app + MySQL) — `docs/evidence/stage-01-compose-local.md` (PR #13)
 
 ### 5. Orchestration (2.5)
-- [ ] k3s single node built by Terraform/user data
+- [x] k3s single node `v1.37.3+k3s1` built by Terraform/user data — `docs/evidence/stage-03-terraform.md`
 - [ ] Deployment ≥ 2 replicas, requests/limits, liveness `/healthz`, readiness `/readyz`
 - [ ] Service + Traefik Ingress, reachable by URL
 - [ ] HPA CPU 50% scaling under load
@@ -88,14 +88,14 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 ### 11. CI/CD (2)
 - [~] PR CI done (stage 2) · CD on main (SHA tag) · release on `v*` via `prod` approval
 - [ ] documented rollback
-- [ ] OIDC, no long-lived keys
+- [~] OIDC role created (main / v* / prod only) — used in stage 9; no keys in GitHub secrets
 - [x] Environment `prod` with required reviewer, tags `v*` only
 
 ### 12. IaC (1.5)
-- [ ] Terraform: network, VM/k3s, ECR, buckets+lifecycle, SG, secret placeholders
-- [ ] clean plan after apply; variables/outputs documented
+- [x] Terraform: network, VM/k3s, ECR, buckets+lifecycle, SG, secret placeholders — `terraform/`, `docs/evidence/stage-03-terraform.md`
+- [x] clean plan after apply (exit 0); variables/outputs documented in `terraform/README.md` — `docs/evidence/stage-03-terraform.md`
 - [ ] destroy + apply proof
-- [ ] state not in git
+- [x] state not in git (local, `.gitignore`)
 
 ### 13. Documentation (1)
 - [ ] README: diagram, deploy from zero, rollback, links, video
@@ -113,6 +113,11 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - Dependabot alert: `pytest < 9.0.3` (GHSA-6w46-j5rx-g56g, medium) — will surface in pip-audit (stage 2).
 - Required checks on `main`: test, gitleaks, pip-audit, iac-scan, image-scan, password-policy (stage 2).
 - After a merge, the other open PR must be updated with main (strict checks).
+
+## Live platform (created 2026-12-16 07:45 UTC)
+- node `i-09b59c7bfc56fdf56`, EIP `63.190.97.89`, URL `http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com`
+- cost ≈ $2.5/day (t3.large) — tear down after the defence (2026-12-19)
+- SSM parameters still hold placeholders: owner sets real values in stage 6
 
 ## Other
 - [x] AWS budgets: zero-spend + $20 monthly (50/80/100%)
