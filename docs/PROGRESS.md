@@ -12,7 +12,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 | 2. CI gates | #2 | #14 | done (blocked run + fix in #14) | 2026-12-16 |
 | 3. Terraform | #3 | #15 | done (applied 2026-12-16) | 2026-12-16 |
 | 4. k3s app + MySQL | #4 | #16 | done | 2026-12-16 |
-| 5. DB roles, backups | #5 | — | — | |
+| 5. DB roles, backups | #5 | #17 | done | 2026-12-16 |
 | 6. Secrets (SSM → ESO) | #6 | — | — | |
 | 7. Monitoring | #7 | — | — | |
 | 8. Logging | #8 | — | — | |
@@ -24,7 +24,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 
 ### 1. Linux operations (1)
 - [ ] `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh` with `set -euo pipefail`, usage, non-zero exit codes
-- [ ] backups scheduled at `26 2 * * *` UTC
+- [x] backups scheduled at `26 2 * * *` UTC (CronJob, timeZone Etc/UTC) — `docs/evidence/stage-05-database.md`
 - [x] VM bootstrap automated (user data installs k3s + ECR credential provider) — `docs/evidence/stage-03-terraform.md`
 - [ ] README troubleshooting section
 
@@ -60,11 +60,11 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 
 ### 6. Database, roles, backups (2)
 - [x] MySQL 8.4.6 self-hosted (StatefulSet)
-- [ ] `admin` / `app_rw` / `app_ro`; app_ro can't INSERT, app_rw can't DROP
-- [ ] `validate_password` length 13, no special char required
+- [x] `admin` / `app_rw` / `app_ro` via roles; app_ro can't INSERT, app_rw can't DROP/ALTER/GRANT, admin nothing global — `docs/evidence/stage-05-database.md`
+- [x] `validate_password` length 13, special_char_count 0 (short / no-upper / no-digit rejected) — `docs/evidence/stage-05-database.md`
 - [x] `/api/admin/check-password` enforces 13 / no symbol — PR #13, test `test_password_policy_variant`
-- [ ] backups to S3 on schedule, lifecycle 14 days
-- [ ] restore tested (drop → restore → data back)
+- [x] backups to S3 on schedule, lifecycle 14 days, sha256 alongside — `docs/evidence/stage-05-database.md`
+- [x] restore tested from S3 into `campus_restore`: rows + CHECKSUM identical — `docs/evidence/stage-05-database.md`
 
 ### 7. Secret management (1.5)
 - [x] all secrets in SSM Parameter Store SecureString (set by the owner, never printed)
@@ -118,7 +118,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - node `i-09b59c7bfc56fdf56`, EIP `63.190.97.89`, URL `http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com`
 - cost ≈ $2.5/day (t3.large) — tear down after the defence (2026-12-19)
 - SSM parameters set by the owner on 2026-12-16 (version 2)
-- MySQL users: only `root` + `app_rw` (entrypoint, ALL on `campus`) — stage 5 must create admin/app_ro and restrict app_rw
+- MySQL: roles campus_admin/rw/ro, users admin/app_rw/app_ro; re-run `k8s/jobs/mysql-init-job.yaml` after any password rotation
 
 ## Other
 - [x] AWS budgets: zero-spend + $20 monthly (50/80/100%)

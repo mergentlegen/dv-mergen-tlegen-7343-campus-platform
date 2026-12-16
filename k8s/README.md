@@ -29,3 +29,12 @@ The image tag is set only in `kustomization.yaml` (`images:`) — a git SHA or s
 ```bash
 kubectl -n dv-mergen-tlegen-7343 rollout undo deploy/dv-mergen-tlegen-7343-app
 ```
+
+## MySQL operations
+
+| What | How |
+|---|---|
+| roles, users, `validate_password` (idempotent; also applies rotated passwords) | `kubectl create -f k8s/jobs/mysql-init-job.yaml` |
+| nightly backup `26 2 * * *` UTC → `s3://dv-mergen-tlegen-7343-db-backups/mysql/` | CronJob `dv-mergen-tlegen-7343-mysql-backup`; on demand: `kubectl -n dv-mergen-tlegen-7343 create job --from=cronjob/dv-mergen-tlegen-7343-mysql-backup <name>` |
+| restore drill (latest backup → `campus_restore`, compared with `campus`) | `kubectl create -f k8s/jobs/mysql-restore-job.yaml` |
+| real restore | same Job with `TARGET_DB=campus` (and `BACKUP_KEY=mysql/campus-<ts>.sql.gz` if not the latest) |
