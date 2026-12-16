@@ -9,7 +9,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 | Stage | Issue | PRs | Status | Date |
 |---|---|---|---|---|
 | 1. Repo, theme, compose | #1 | #12, #13 | done | 2026-12-14 |
-| 2. CI gates | #2 | #14 | in progress | 2026-12-16 |
+| 2. CI gates | #2 | #14 | done (blocked run + fix in #14) | 2026-12-16 |
 | 3. Terraform | #3 | — | — | |
 | 4. k3s app + MySQL | #4 | — | — | |
 | 5. DB roles, backups | #5 | — | — | |
@@ -35,7 +35,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [x] conventional commit PR titles (squash title = PR title)
 - [ ] ≥ 3 semver tags + GitHub Releases + `CHANGELOG.md`
 - [x] `.gitignore` covers `.env`, `*.tfstate*`, `.terraform/`, `*.tfvars`, `*.pem`, `*.key`
-- [ ] gitleaks clean on full history (in CI)
+- [x] gitleaks clean on full history — CI job `gitleaks` (`fetch-depth: 0`), `docs/evidence/stage-02-ci-gates.md`
 
 ### 3. Cloud & network (1.5)
 - [ ] VPC `10.96.0.0/16`, public + private subnet
@@ -72,8 +72,9 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [ ] rotation shown
 
 ### 8. Security checks (1.5)
-- [ ] gitleaks · Trivy image HIGH/CRITICAL · pip-audit · IaC scan · password-policy job — all blocking
-- [ ] one PR blocked by a gate + fix
+- [x] gitleaks · Trivy image HIGH/CRITICAL · pip-audit · IaC scan · password-policy job — all required checks — `docs/security-gates.md`
+- [x] one PR blocked by a gate + fix — PR #14 (pip-audit, pytest 8.3.5 → 9.0.3), `docs/evidence/stage-02-ci-gates.md`
+- [ ] IaC scan must also cover `terraform/` and `k8s/` once they exist (same job, scans whole repo)
 
 ### 9. Monitoring (1.5)
 - [ ] Prometheus scrapes app, node, mysqld-exporter
@@ -85,7 +86,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [ ] query following one `request_id`
 
 ### 11. CI/CD (2)
-- [ ] PR CI · CD on main (SHA tag) · release on `v*` via `prod` approval
+- [~] PR CI done (stage 2) · CD on main (SHA tag) · release on `v*` via `prod` approval
 - [ ] documented rollback
 - [ ] OIDC, no long-lived keys
 - [x] Environment `prod` with required reviewer, tags `v*` only
