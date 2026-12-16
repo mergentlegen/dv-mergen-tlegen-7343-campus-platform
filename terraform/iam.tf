@@ -76,6 +76,13 @@ data "aws_iam_policy_document" "node" {
     resources = ["*"]
   }
 
+  # Fluent Bit writes container logs into the one pre-created log group (no CreateLogGroup).
+  statement {
+    sid       = "WriteContainerLogs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"]
+    resources = [aws_cloudwatch_log_group.containers.arn, "${aws_cloudwatch_log_group.containers.arn}:*"]
+  }
+
   statement {
     sid       = "DecryptSecureStringViaSsm"
     actions   = ["kms:Decrypt"]
