@@ -11,7 +11,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 | 1. Repo, theme, compose | #1 | #12, #13 | done | 2026-12-14 |
 | 2. CI gates | #2 | #14 | done (blocked run + fix in #14) | 2026-12-16 |
 | 3. Terraform | #3 | #15 | done (applied 2026-12-16) | 2026-12-16 |
-| 4. k3s app + MySQL | #4 | — | — | |
+| 4. k3s app + MySQL | #4 | #16 | done | 2026-12-16 |
 | 5. DB roles, backups | #5 | — | — | |
 | 6. Secrets (SSM → ESO) | #6 | — | — | |
 | 7. Monitoring | #7 | — | — | |
@@ -40,26 +40,26 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 ### 3. Cloud & network (1.5)
 - [x] VPC `10.96.0.0/16`, public `10.96.1.0/24` + private `10.96.2.0/24` — `docs/evidence/stage-03-terraform.md`
 - [x] only 80/443 open; access via SSM, no SSH key, 22/6443/3306 closed from laptop — `docs/evidence/stage-03-terraform.md`
-- [~] MySQL unreachable from the internet — 3306 closed at SG (stage 3); repeat with a real mysql client once MySQL runs (stage 4)
-- [~] instance profile, no cloud keys on VM — `docs/evidence/stage-03-terraform.md`; pods: check in stage 4/6
+- [x] MySQL unreachable from the internet — real mysql client from laptop: ERROR 2003 timeout — `docs/evidence/stage-04-k8s.md`
+- [x] instance profile, no cloud keys on VM (stage 3) or in pods (0 AWS key vars) — `docs/evidence/stage-04-k8s.md`
 
 ### 4. Docker & registry (1.5)
-- [~] multi-stage non-root image: ~111 MiB, user `app` (uid 10001) — `docs/evidence/stage-01-compose-local.md` (PR #13); `id` inside pod later
-- [ ] ECR tags: git SHA + semver, never `latest`
+- [x] multi-stage non-root image ~111 MiB; `id` in pod: uid=10001(app) — `docs/evidence/stage-04-k8s.md`
+- [~] ECR tags: git SHA (`3731e7c`, `d65d383`), immutable repo, never `latest`; semver with the first release
 - [x] `compose.yaml` works locally (app + MySQL) — `docs/evidence/stage-01-compose-local.md` (PR #13)
 
 ### 5. Orchestration (2.5)
 - [x] k3s single node `v1.37.3+k3s1` built by Terraform/user data — `docs/evidence/stage-03-terraform.md`
-- [ ] Deployment ≥ 2 replicas, requests/limits, liveness `/healthz`, readiness `/readyz`
-- [ ] Service + Traefik Ingress, reachable by URL
-- [ ] HPA CPU 50% scaling under load
-- [ ] ConfigMap + Secret (from SSM via ESO)
-- [ ] MySQL StatefulSet + PVC
-- [ ] zero-error rolling update + rollback
-- [ ] manifests in `k8s/`
+- [x] Deployment ≥ 2 replicas, requests/limits, liveness `/healthz`, readiness `/readyz` — `docs/evidence/stage-04-k8s.md`
+- [x] Service + Traefik Ingress, reachable at http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com — `docs/evidence/stage-04-k8s.md`
+- [x] HPA CPU 50% scaling under load: 2 → 5 replicas at 353 % — `docs/evidence/stage-04-k8s.md`
+- [x] ConfigMap + Secret (from SSM via ESO) — `docs/evidence/stage-04-k8s.md`
+- [x] MySQL StatefulSet + PVC 5Gi local-path — `docs/evidence/stage-04-k8s.md`
+- [x] zero-error rolling update (5017×200) + rollback (4680×200) — `docs/evidence/stage-04-k8s.md`
+- [x] manifests in `k8s/` (Kustomize)
 
 ### 6. Database, roles, backups (2)
-- [ ] MySQL self-hosted
+- [x] MySQL 8.4.6 self-hosted (StatefulSet)
 - [ ] `admin` / `app_rw` / `app_ro`; app_ro can't INSERT, app_rw can't DROP
 - [ ] `validate_password` length 13, no special char required
 - [x] `/api/admin/check-password` enforces 13 / no symbol — PR #13, test `test_password_policy_variant`
@@ -67,8 +67,8 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [ ] restore tested (drop → restore → data back)
 
 ### 7. Secret management (1.5)
-- [ ] all secrets in SSM Parameter Store SecureString
-- [ ] delivered by External Secrets Operator
+- [x] all secrets in SSM Parameter Store SecureString (set by the owner, never printed)
+- [x] delivered by External Secrets Operator 2.15.0 (SecretStore + 2 ExternalSecrets, refresh 1m) — stage 4
 - [ ] rotation shown
 
 ### 8. Security checks (1.5)
@@ -117,7 +117,8 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 ## Live platform (created 2026-12-16 07:45 UTC)
 - node `i-09b59c7bfc56fdf56`, EIP `63.190.97.89`, URL `http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com`
 - cost ≈ $2.5/day (t3.large) — tear down after the defence (2026-12-19)
-- SSM parameters still hold placeholders: owner sets real values in stage 6
+- SSM parameters set by the owner on 2026-12-16 (version 2)
+- MySQL users: only `root` + `app_rw` (entrypoint, ALL on `campus`) — stage 5 must create admin/app_ro and restrict app_rw
 
 ## Other
 - [x] AWS budgets: zero-spend + $20 monthly (50/80/100%)

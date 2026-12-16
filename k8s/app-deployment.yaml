@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dv-mergen-tlegen-7343-app
+  labels:
+    app.kubernetes.io/name: dv-mergen-tlegen-7343-app
+spec:
+  replicas: 2
+  revisionHistoryLimit: 10 # keeps old ReplicaSets for `kubectl rollout undo`
+  minReadySeconds: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dv-mergen-tlegen-7343-app
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0 # never go below the desired number of ready pods
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dv-mergen-tlegen-7343-app
+        dv-mergen-tlegen-7343/db-access: "true" # allowed by the MySQL NetworkPolicy
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001 # secret files are group-readable by the app only
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: campus-app
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: dv-mergen-tlegen-7343-app-config
+          env:
+            - name: APP_VERSION
+              value: "3731e7c"
+            - name: GIT_SHA
+              value: "3731e7c"
+            # Variant password policy (min length 13, symbol not required)
+            - name: PASSWORD_MIN_LENGTH
+              value: "13"
+            - name: PASSWORD_REQUIRE_SYMBOL
+              value: "false"
+            # The app connects as app_rw; ${DB_PASSWORD} is filled from DB_PASSWORD_FILE.
+            - name: DB_URL
+              value: "mysql+pymysql://app_rw:${DB_PASSWORD}@dv-mergen-tlegen-7343-mysql:3306/campus"
+            # Secret values are files from the ESO-managed Secret (never env literals).
+            - name: SECRET_KEY_FILE
+              value: /run/secrets/app/SECRET_KEY
+            - name: DB_PASSWORD_FILE
+              value: /run/secrets/app/DB_PASSWORD
+          volumeMounts:
+            - name: app-secrets
+              mountPath: /run/secrets/app
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              # let Traefik drop the endpoint before the process stops (zero-error rollouts)
+              exec:
+                command: ["sleep", "5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: app-secrets
+          secret:
+            secretName: dv-mergen-tlegen-7343-app-secrets
+            defaultMode: 0440
+        - name: tmp
+          emptyDir: {}
