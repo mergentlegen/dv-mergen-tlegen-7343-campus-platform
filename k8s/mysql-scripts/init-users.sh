@@ -2,7 +2,8 @@
 # Idempotent MySQL setup, run as root by the dv-mergen-tlegen-7343-mysql-init Job:
 #  - validate_password component with the variant policy (min 13, symbol not required)
 #  - roles campus_admin / campus_rw / campus_ro and users admin / app_rw / app_ro
-#  - (re)sets user passwords from the ESO-managed Secret -> re-running it applies a rotation
+#  - (re)sets user passwords from the ESO-managed Secret -> re-running it applies a rotation;
+#    the old password is retained until k8s/jobs/mysql-discard-old-passwords-job.yaml runs
 # Passwords are never printed: they go to mysql through a 0600 option file and stdin.
 set -euo pipefail
 umask 077
@@ -42,12 +43,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, INDEX ON campus.* TO 'campus_rw';
 -- app_ro: read only (reporting, debugging)
 GRANT SELECT ON campus.* TO 'campus_ro';
 
+-- Rotation without downtime (MySQL dual passwords): the new password becomes primary and
+-- the previous one stays valid until discard-old-passwords.sh runs after the app rollout.
 CREATE USER IF NOT EXISTS 'admin'@'%' IDENTIFIED BY '${MYSQL_ADMIN_PASSWORD}';
 CREATE USER IF NOT EXISTS 'app_rw'@'%' IDENTIFIED BY '${MYSQL_APP_RW_PASSWORD}';
 CREATE USER IF NOT EXISTS 'app_ro'@'%' IDENTIFIED BY '${MYSQL_APP_RO_PASSWORD}';
-ALTER USER 'admin'@'%' IDENTIFIED BY '${MYSQL_ADMIN_PASSWORD}';
-ALTER USER 'app_rw'@'%' IDENTIFIED BY '${MYSQL_APP_RW_PASSWORD}';
-ALTER USER 'app_ro'@'%' IDENTIFIED BY '${MYSQL_APP_RO_PASSWORD}';
+ALTER USER 'admin'@'%' IDENTIFIED BY '${MYSQL_ADMIN_PASSWORD}' RETAIN CURRENT PASSWORD;
+ALTER USER 'app_rw'@'%' IDENTIFIED BY '${MYSQL_APP_RW_PASSWORD}' RETAIN CURRENT PASSWORD;
+ALTER USER 'app_ro'@'%' IDENTIFIED BY '${MYSQL_APP_RO_PASSWORD}' RETAIN CURRENT PASSWORD;
 
 -- Drop any direct grant (e.g. ALL on campus given to MYSQL_USER by the image on first boot).
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'admin'@'%', 'app_rw'@'%', 'app_ro'@'%';

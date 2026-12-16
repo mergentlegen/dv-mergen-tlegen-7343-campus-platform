@@ -38,3 +38,13 @@ kubectl -n dv-mergen-tlegen-7343 rollout undo deploy/dv-mergen-tlegen-7343-app
 | nightly backup `26 2 * * *` UTC → `s3://dv-mergen-tlegen-7343-db-backups/mysql/` | CronJob `dv-mergen-tlegen-7343-mysql-backup`; on demand: `kubectl -n dv-mergen-tlegen-7343 create job --from=cronjob/dv-mergen-tlegen-7343-mysql-backup <name>` |
 | restore drill (latest backup → `campus_restore`, compared with `campus`) | `kubectl create -f k8s/jobs/mysql-restore-job.yaml` |
 | real restore | same Job with `TARGET_DB=campus` (and `BACKUP_KEY=mysql/campus-<ts>.sql.gz` if not the latest) |
+
+## Secret rotation (no downtime)
+
+1. Put the new value into SSM: `aws ssm put-parameter --name /dv-mergen-tlegen-7343/<name> --type SecureString --overwrite --value ...`
+2. Wait ≤ 1 min: `kubectl -n dv-mergen-tlegen-7343 get externalsecret` → `SecretSynced`
+3. MySQL passwords: `kubectl create -f k8s/jobs/mysql-init-job.yaml` (new password primary, old one retained)
+4. `kubectl -n dv-mergen-tlegen-7343 rollout restart deploy/dv-mergen-tlegen-7343-app`
+5. MySQL passwords: `kubectl create -f k8s/jobs/mysql-discard-old-passwords-job.yaml`
+
+`app/secret-key` needs steps 1, 2 and 4 only.

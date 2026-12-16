@@ -32,6 +32,7 @@ configMapGenerator:
       - mysql-scripts/backup-upload.sh
       - mysql-scripts/restore-fetch.sh
       - mysql-scripts/restore-load.sh
+      - mysql-scripts/discard-old-passwords.sh
 generatorOptions:
   disableNameSuffixHash: true
 
