@@ -60,3 +60,8 @@ output "secret_parameters" {
   description = "SSM SecureString placeholders to fill outside Terraform."
   value       = sort([for p in aws_ssm_parameter.secret : p.name])
 }
+
+output "container_log_group" {
+  description = "CloudWatch Logs group for container logs (Fluent Bit)."
+  value       = aws_cloudwatch_log_group.containers.name
+}

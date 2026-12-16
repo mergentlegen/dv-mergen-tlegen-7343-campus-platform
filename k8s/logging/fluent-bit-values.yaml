@@ -1,0 +1,73 @@
+# Helm values for fluent/fluent-bit 0.59.0 (Fluent Bit 5.2.1)
+# release dv-mergen-tlegen-7343-logging, namespace dv-mergen-tlegen-7343-logging.
+# DaemonSet -> CloudWatch Logs group dv-mergen-tlegen-7343-k8s-containers (Terraform, retention 7 days).
+# AWS credentials: node instance role via IMDSv2 (hop limit 2) — no keys anywhere.
+fullnameOverride: dv-mergen-tlegen-7343-fluent-bit
+
+resources:
+  requests: { cpu: 20m, memory: 48Mi }
+  limits: { cpu: 200m, memory: 128Mi }
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+# Prometheus (stage 7) scrapes Fluent Bit's own metrics
+serviceMonitor:
+  enabled: true
+
+config:
+  service: |
+    [SERVICE]
+        Daemon Off
+        Flush 5
+        Log_Level info
+        Parsers_File /fluent-bit/etc/parsers.conf
+        Parsers_File /fluent-bit/etc/conf/custom_parsers.conf
+        HTTP_Server On
+        HTTP_Listen 0.0.0.0
+        HTTP_Port 2020
+        Health_Check On
+
+  # Only the project namespaces (app, MySQL, jobs, ESO, monitoring); Fluent Bit's own logs and
+  # kube-system are not shipped (cost, noise).
+  inputs: |
+    [INPUT]
+        Name tail
+        Path /var/log/containers/*_dv-mergen-tlegen-7343*_*.log
+        Exclude_Path /var/log/containers/*_dv-mergen-tlegen-7343-logging_*.log
+        multiline.parser cri
+        Tag kube.*
+        Mem_Buf_Limit 16MB
+        Skip_Long_Lines On
+        Refresh_Interval 10
+
+  # Merge_Log: the app's JSON log line becomes top-level fields (request_id, method, path,
+  # status, duration_ms ...) -> searchable in CloudWatch Logs Insights.
+  filters: |
+    [FILTER]
+        Name kubernetes
+        Match kube.*
+        Merge_Log On
+        Keep_Log Off
+        K8S-Logging.Parser On
+        K8S-Logging.Exclude On
+        Labels Off
+        Annotations Off
+
+  outputs: |
+    [OUTPUT]
+        Name cloudwatch_logs
+        Match kube.*
+        region eu-central-1
+        log_group_name dv-mergen-tlegen-7343-k8s-containers
+        log_stream_prefix unknown-
+        log_stream_template $kubernetes['namespace_name'].$kubernetes['pod_name'].$kubernetes['container_name']
+        auto_create_group Off
+        Retry_Limit 5
+
+# no Helm test pod (it uses an unpinned busybox:latest image)
+testFramework:
+  enabled: false

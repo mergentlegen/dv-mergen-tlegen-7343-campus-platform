@@ -62,3 +62,19 @@ UIs are not public. Open them through the SSM tunnel to the API server:
 - `kubectl -n dv-mergen-tlegen-7343-monitoring port-forward svc/dv-mergen-tlegen-7343-monitoring-grafana 13000:80` → http://127.0.0.1:13000 (user `admin`; the password is in SSM `/dv-mergen-tlegen-7343/grafana/admin-password`)
 - Prometheus: `svc/dv-mergen-tlegen-7343-kps-prometheus 19090:9090`
 - Alertmanager: `svc/dv-mergen-tlegen-7343-kps-alertmanager 19093:9093`
+
+## Logs (`k8s/logging/`)
+
+```bash
+helm repo add fluent https://fluent.github.io/helm-charts
+helm upgrade --install dv-mergen-tlegen-7343-logging fluent/fluent-bit --version 0.59.0 \
+  -n dv-mergen-tlegen-7343-logging --create-namespace -f k8s/logging/fluent-bit-values.yaml
+```
+
+Logs go to the CloudWatch Logs group `dv-mergen-tlegen-7343-k8s-containers` (7 days). To find one request (the id is in the `X-Request-Id` response header), use this Logs Insights query:
+
+```
+fields @timestamp, kubernetes.pod_name, method, path, status, duration_ms
+| filter request_id = "<id>"
+| sort @timestamp desc
+```

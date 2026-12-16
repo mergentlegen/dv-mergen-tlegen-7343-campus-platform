@@ -89,3 +89,9 @@ variable "secret_parameter_names" {
     "grafana/admin-password",
   ]
 }
+
+variable "log_retention_days" {
+  description = "CloudWatch Logs retention for container logs."
+  type        = number
+  default     = 7
+}

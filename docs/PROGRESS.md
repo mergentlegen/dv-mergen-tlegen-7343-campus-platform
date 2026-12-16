@@ -15,7 +15,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 | 5. DB roles, backups | #5 | #17 | done | 2026-12-16 |
 | 6. Secrets (SSM → ESO) | #6 | #18 | done | 2026-12-16 |
 | 7. Monitoring | #7 | #19 | done | 2026-12-17 |
-| 8. Logging | #8 | — | — | |
+| 8. Logging | #8 | #20 | done | 2026-12-17 |
 | 9. CD, releases | #9 | — | — | |
 | 10. Ops scripts | #10 | — | — | |
 | 11. Docs, report | #11 | — | — | |
@@ -82,8 +82,8 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [x] 7 alerts incl. 5xx > 1 %, p95 > 500 ms, AppDown, MySQLDown, backups; MySQL stopped on purpose → AppDown + MySQLDown firing in Alertmanager, resolved — `docs/evidence/stage-07-monitoring.md`
 
 ### 10. Logging (1)
-- [ ] Fluent Bit → CloudWatch Logs, retention 7 days (why)
-- [ ] query following one `request_id`
+- [x] Fluent Bit 5.2.1 DaemonSet → CloudWatch Logs `dv-mergen-tlegen-7343-k8s-containers`, retention 7 days (why: in evidence, ADR in stage 11) — `docs/evidence/stage-08-logging.md`
+- [x] Logs Insights query by `request_id` from the `X-Request-Id` header → 1 record (pod, path, status, duration) — `docs/evidence/stage-08-logging.md`
 
 ### 11. CI/CD (2)
 - [~] PR CI done (stage 2) · CD on main (SHA tag) · release on `v*` via `prod` approval
