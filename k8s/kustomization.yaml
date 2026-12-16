@@ -1,0 +1,29 @@
+# App + MySQL for the dv-mergen-tlegen-7343 platform (k3s single node).
+# Apply: kubectl apply -k k8s/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dv-mergen-tlegen-7343
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: dv-mergen-tlegen-7343
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - secrets.yaml
+  - app-configmap.yaml
+  - app-deployment.yaml
+  - app-service.yaml
+  - app-ingress.yaml
+  - app-hpa.yaml
+  - app-pdb.yaml
+  - mysql-service.yaml
+  - mysql-statefulset.yaml
+  - mysql-networkpolicy.yaml
+
+# The only place the image tag is set: a git SHA or a semver tag, never "latest".
+images:
+  - name: campus-app
+    newName: 360831508573.dkr.ecr.eu-central-1.amazonaws.com/dv-mergen-tlegen-7343-campus-app
+    newTag: "3731e7c"

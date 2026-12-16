@@ -1,0 +1,19 @@
+# Inside the cluster only pods labelled dv-mergen-tlegen-7343/db-access=true
+# (the app; later the backup job and the exporter) may open 3306.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dv-mergen-tlegen-7343-mysql
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: dv-mergen-tlegen-7343-mysql
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              dv-mergen-tlegen-7343/db-access: "true"
+      ports:
+        - port: 3306
+          protocol: TCP
