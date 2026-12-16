@@ -21,6 +21,19 @@ resources:
   - mysql-service.yaml
   - mysql-statefulset.yaml
   - mysql-networkpolicy.yaml
+  - mysql-backup-cronjob.yaml
+
+# Scripts for the MySQL init / backup / restore jobs (fixed name: also used by k8s/jobs/).
+configMapGenerator:
+  - name: dv-mergen-tlegen-7343-mysql-scripts
+    files:
+      - mysql-scripts/init-users.sh
+      - mysql-scripts/backup-dump.sh
+      - mysql-scripts/backup-upload.sh
+      - mysql-scripts/restore-fetch.sh
+      - mysql-scripts/restore-load.sh
+generatorOptions:
+  disableNameSuffixHash: true
 
 # The only place the image tag is set: a git SHA or a semver tag, never "latest".
 images:
