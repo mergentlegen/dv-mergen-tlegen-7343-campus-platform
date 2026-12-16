@@ -13,7 +13,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 | 3. Terraform | #3 | #15 | done (applied 2026-12-16) | 2026-12-16 |
 | 4. k3s app + MySQL | #4 | #16 | done | 2026-12-16 |
 | 5. DB roles, backups | #5 | #17 | done | 2026-12-16 |
-| 6. Secrets (SSM → ESO) | #6 | — | — | |
+| 6. Secrets (SSM → ESO) | #6 | #18 | done | 2026-12-16 |
 | 7. Monitoring | #7 | — | — | |
 | 8. Logging | #8 | — | — | |
 | 9. CD, releases | #9 | — | — | |
@@ -68,8 +68,8 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 
 ### 7. Secret management (1.5)
 - [x] all secrets in SSM Parameter Store SecureString (set by the owner, never printed)
-- [x] delivered by External Secrets Operator 2.15.0 (SecretStore + 2 ExternalSecrets, refresh 1m) — stage 4
-- [ ] rotation shown
+- [x] delivered by External Secrets Operator 2.15.0 (SecretStore + 2 ExternalSecrets, refresh 1m) — `docs/evidence/stage-06-secrets.md`
+- [x] rotation shown: app_rw SSM v2→v3, ESO sync 40 s, dual password → rollout → old rejected, 14495×200 under load — `docs/evidence/stage-06-secrets.md`
 
 ### 8. Security checks (1.5)
 - [x] gitleaks · Trivy image HIGH/CRITICAL · pip-audit · IaC scan · password-policy job — all required checks — `docs/security-gates.md`
@@ -117,8 +117,8 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 ## Live platform (created 2026-12-16 07:45 UTC)
 - node `i-09b59c7bfc56fdf56`, EIP `63.190.97.89`, URL `http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com`
 - cost ≈ $2.5/day (t3.large) — tear down after the defence (2026-12-19)
-- SSM parameters set by the owner on 2026-12-16 (version 2)
-- MySQL: roles campus_admin/rw/ro, users admin/app_rw/app_ro; re-run `k8s/jobs/mysql-init-job.yaml` after any password rotation
+- SSM parameters set by the owner on 2026-12-16 (version 2; app-rw-password rotated to version 3)
+- MySQL: roles campus_admin/rw/ro, users admin/app_rw/app_ro; rotation runbook in `k8s/README.md` (init job → rollout restart → discard job)
 
 ## Other
 - [x] AWS budgets: zero-spend + $20 monthly (50/80/100%)
