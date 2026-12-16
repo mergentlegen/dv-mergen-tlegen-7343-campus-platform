@@ -1,0 +1,26 @@
+# Monitoring objects (need the kube-prometheus-stack CRDs and ESO installed first):
+#   kubectl apply -k k8s/monitoring/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: dv-mergen-tlegen-7343
+    includeSelectors: false
+
+resources:
+  - grafana-admin-secret.yaml
+  - servicemonitors.yaml
+  - alert-rules.yaml
+
+# Grafana RED dashboard from git, loaded by the Grafana sidecar (label grafana_dashboard=1).
+configMapGenerator:
+  - name: dv-mergen-tlegen-7343-dashboard-red
+    namespace: dv-mergen-tlegen-7343-monitoring
+    files:
+      - dashboards/dv-mergen-tlegen-7343-red.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+generatorOptions:
+  disableNameSuffixHash: true

@@ -85,5 +85,7 @@ variable "secret_parameter_names" {
     "mysql/admin-password",
     "mysql/app-rw-password",
     "mysql/app-ro-password",
+    "mysql/exporter-password",
+    "grafana/admin-password",
   ]
 }

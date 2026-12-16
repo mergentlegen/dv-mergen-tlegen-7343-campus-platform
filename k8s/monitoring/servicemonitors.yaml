@@ -1,0 +1,27 @@
+# Prometheus scrapes every app replica (endpoints of the Service) and the MySQL exporter.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: dv-mergen-tlegen-7343-app
+  namespace: dv-mergen-tlegen-7343
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dv-mergen-tlegen-7343-app
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: dv-mergen-tlegen-7343-mysql-exporter
+  namespace: dv-mergen-tlegen-7343
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dv-mergen-tlegen-7343-mysql-exporter
+  endpoints:
+    - port: metrics
+      interval: 30s

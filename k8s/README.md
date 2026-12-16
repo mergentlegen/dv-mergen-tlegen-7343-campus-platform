@@ -48,3 +48,17 @@ kubectl -n dv-mergen-tlegen-7343 rollout undo deploy/dv-mergen-tlegen-7343-app
 5. MySQL passwords: `kubectl create -f k8s/jobs/mysql-discard-old-passwords-job.yaml`
 
 `app/secret-key` needs steps 1, 2 and 4 only.
+
+## Monitoring (`k8s/monitoring/`)
+
+```bash
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm upgrade --install dv-mergen-tlegen-7343-monitoring prometheus-community/kube-prometheus-stack --version 96.3.1 \
+  -n dv-mergen-tlegen-7343-monitoring --create-namespace -f k8s/monitoring/kube-prometheus-stack-values.yaml
+kubectl apply -k k8s/monitoring/      # ServiceMonitors, PrometheusRule, RED dashboard, Grafana admin secret (ESO)
+```
+
+UIs are not public. Open them through the SSM tunnel to the API server:
+- `kubectl -n dv-mergen-tlegen-7343-monitoring port-forward svc/dv-mergen-tlegen-7343-monitoring-grafana 13000:80` → http://127.0.0.1:13000 (user `admin`; the password is in SSM `/dv-mergen-tlegen-7343/grafana/admin-password`)
+- Prometheus: `svc/dv-mergen-tlegen-7343-kps-prometheus 19090:9090`
+- Alertmanager: `svc/dv-mergen-tlegen-7343-kps-alertmanager 19093:9093`
