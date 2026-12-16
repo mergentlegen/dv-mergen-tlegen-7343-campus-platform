@@ -78,3 +78,16 @@ fields @timestamp, kubernetes.pod_name, method, path, status, duration_ms
 | filter request_id = "<id>"
 | sort @timestamp desc
 ```
+
+## Delivery (CD) and rollback
+
+The image tag and version are set by `.github/workflows/cd.yml`, not by hand:
+- **merge to `main`**: an image tagged with the short git SHA is pushed to ECR and deployed by `scripts/cd/deploy-on-node.sh`, which runs on the node through SSM Run Command.
+- **tag `vX.Y.Z`**: the job waits in Environment `prod` until the owner approves it. It then gives the image already built from that commit the tag `X.Y.Z` (no rebuild) and deploys it.
+- A failed `rollout status` triggers an automatic `kubectl rollout undo` and fails the job.
+
+Rollback options:
+1. **To the previous release** (recommended): re-run the `release` job of the previous tag in GitHub Actions, or run `gh workflow run cd.yml --ref vX.Y.Z` → approve in `prod`.
+2. **Fast, last ReplicaSet**: `kubectl -n dv-mergen-tlegen-7343 rollout undo deploy/dv-mergen-tlegen-7343-app` (the same command is available on the node via `aws ssm send-command`).
+
+`newTag` in `k8s/kustomization.yaml` is only the default for a manual `kubectl apply -k k8s/`. A manual apply sets the app back to that tag, so do manual applies through `scripts/cd/deploy-on-node.sh <sha> <tag>`.
