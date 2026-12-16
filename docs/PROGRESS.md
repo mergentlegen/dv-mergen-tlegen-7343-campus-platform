@@ -8,8 +8,8 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 
 | Stage | Issue | PRs | Status | Date |
 |---|---|---|---|---|
-| 1. Repo, theme, compose | #1 | #12, #13 | PRs open, CI green — waiting for merge | 2026-12-14 |
-| 2. CI gates | #2 | — | — | |
+| 1. Repo, theme, compose | #1 | #12, #13 | done | 2026-12-14 |
+| 2. CI gates | #2 | #14 | in progress | 2026-12-16 |
 | 3. Terraform | #3 | — | — | |
 | 4. k3s app + MySQL | #4 | — | — | |
 | 5. DB roles, backups | #5 | — | — | |
@@ -31,8 +31,8 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 ### 2. Git workflow (1.5)
 - [x] `main` protected: PR required, check `test` required, no force-push, admins included — `docs/evidence/stage-01-repo-setup.md`
 - [x] squash-only merges, secret scanning + push protection
-- [ ] ≥ 8 merged PRs over several days (now: 0)
-- [ ] conventional commit PR titles
+- [~] ≥ 8 merged PRs over several days (now: 2 — #12, #13 on 2026-12-14)
+- [x] conventional commit PR titles (squash title = PR title)
 - [ ] ≥ 3 semver tags + GitHub Releases + `CHANGELOG.md`
 - [x] `.gitignore` covers `.env`, `*.tfstate*`, `.terraform/`, `*.tfvars`, `*.pem`, `*.key`
 - [ ] gitleaks clean on full history (in CI)
@@ -106,11 +106,11 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [x] no real secret in history / images / CI logs (check every PR with gitleaks)
 - [ ] DB not reachable from internet (prove in stage 3/4)
 - [x] no managed DB
-- [~] variant parameters visible everywhere (theme + app policy done in PR #13, rest per stage)
+- [~] variant parameters visible everywhere (theme + app policy done in #13, CI policy check in #14, rest per stage)
 
 ## Notes for next stages
 - Dependabot alert: `pytest < 9.0.3` (GHSA-6w46-j5rx-g56g, medium) — will surface in pip-audit (stage 2).
-- Required check is `test`; when CI jobs are renamed in stage 2, update branch protection contexts.
+- Required checks on `main`: test, gitleaks, pip-audit, iac-scan, image-scan, password-policy (stage 2).
 - After a merge, the other open PR must be updated with main (strict checks).
 
 ## Other
