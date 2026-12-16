@@ -1,0 +1,31 @@
+# Kubernetes manifests (k3s, namespace `dv-mergen-tlegen-7343`)
+
+| File | Object |
+|---|---|
+| `namespace.yaml` | namespace `dv-mergen-tlegen-7343` |
+| `secrets.yaml` | `SecretStore` (AWS SSM Parameter Store, instance-profile auth) + `ExternalSecret`s → Secrets `…-app-secrets`, `…-mysql-secrets` |
+| `app-configmap.yaml` | non-secret app config |
+| `app-deployment.yaml` | app: 2 replicas, requests/limits, liveness `/healthz`, readiness `/readyz`, non-root, read-only root FS, zero-downtime rolling update |
+| `app-service.yaml`, `app-ingress.yaml` | ClusterIP Service + Traefik Ingress (public URL on port 80) |
+| `app-hpa.yaml`, `app-pdb.yaml` | HPA CPU 50 % (2–5 replicas), PodDisruptionBudget |
+| `mysql-statefulset.yaml`, `mysql-service.yaml` | MySQL 8.4 StatefulSet + 5 Gi PVC (local-path), ClusterIP only |
+| `mysql-networkpolicy.yaml` | 3306 only from pods labelled `dv-mergen-tlegen-7343/db-access=true` |
+| `platform/external-secrets-values.yaml` | Helm values for External Secrets Operator |
+
+## Deploy from zero
+
+```bash
+# API access through SSM (no open 6443): see docs/evidence/stage-04-k8s.md
+helm repo add external-secrets https://charts.external-secrets.io
+helm upgrade --install dv-mergen-tlegen-7343-eso external-secrets/external-secrets --version 2.15.0 \
+  -n dv-mergen-tlegen-7343-eso --create-namespace -f k8s/platform/external-secrets-values.yaml --wait
+kubectl apply -k k8s/
+```
+
+The image tag is set only in `kustomization.yaml` (`images:`) — a git SHA or semver tag, never `latest`.
+
+## Roll back
+
+```bash
+kubectl -n dv-mergen-tlegen-7343 rollout undo deploy/dv-mergen-tlegen-7343-app
+```
