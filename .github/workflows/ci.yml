@@ -1,5 +1,6 @@
-# Starting point only: lint + tests. Extending it (build, security scans,
-# push to a registry, deploy, rollback) is part of your project.
+# CI on every PR and on main: lint, tests, build and blocking security gates.
+# Every job below is a required status check on `main` (branch protection),
+# so a failing gate blocks the merge.
 name: ci
 
 on:
@@ -10,16 +11,129 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  # Pinned scanner versions; binaries are verified against the release checksums.
+  GITLEAKS_VERSION: "8.30.1"
+  TRIVY_VERSION: "0.77.0"
+  PIP_AUDIT_VERSION: "2.10.1"
+  # Variant: password policy
+  PASSWORD_MIN_LENGTH: "13"
+  PASSWORD_REQUIRE_SYMBOL: "false"
+
 jobs:
   test:
+    name: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: ruff check . && ruff format --check .
-      - run: pytest -q
+      - name: Lint
+        run: ruff check . && ruff format --check .
+      - name: Tests
+        run: pytest -q
+
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # scan the whole history, not only the last commit
+      - name: Install gitleaks ${{ env.GITLEAKS_VERSION }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "$base/$tarball"
+          curl -fsSL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum -c -
+          tar -xzf "$tarball" gitleaks && sudo mv gitleaks /usr/local/bin/
+      - name: Scan git history for secrets
+        run: gitleaks git --redact --no-banner --exit-code 1 .
+
+  pip-audit:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install "pip-audit==${PIP_AUDIT_VERSION}"
+      - name: Audit app dependencies
+        run: pip-audit -r requirements.txt --progress-spinner off
+      - name: Audit dev/CI dependencies
+        run: pip-audit -r requirements-dev.txt --progress-spinner off
+
+  iac-scan:
+    name: iac-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install trivy ${{ env.TRIVY_VERSION }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          tarball="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSLO "$base/$tarball"
+          curl -fsSL "$base/trivy_${TRIVY_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum -c -
+          tar -xzf "$tarball" trivy && sudo mv trivy /usr/local/bin/
+      - name: Scan IaC and manifests (Terraform, Kubernetes, Dockerfile)
+        run: trivy config --severity HIGH,CRITICAL --exit-code 1 .
+
+  image-scan:
+    name: image-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build image
+        run: docker build -t "campus-app:${GITHUB_SHA}" .
+      - name: Report image size and user
+        run: docker image inspect "campus-app:${GITHUB_SHA}" --format 'size={{.Size}} bytes user={{.Config.User}}'
+      - name: Install trivy ${{ env.TRIVY_VERSION }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          tarball="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSLO "$base/$tarball"
+          curl -fsSL "$base/trivy_${TRIVY_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum -c -
+          tar -xzf "$tarball" trivy && sudo mv trivy /usr/local/bin/
+      # Fails on any HIGH/CRITICAL that has a fix. OS packages without an
+      # upstream fix are the accepted exception, see docs/security-gates.md.
+      - name: Scan image (HIGH/CRITICAL)
+        run: trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "campus-app:${GITHUB_SHA}"
+
+  password-policy:
+    name: password-policy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Start the app (SQLite, throwaway key generated in the job)
+        run: |
+          set -euo pipefail
+          export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          echo "::add-mask::$SECRET_KEY"
+          export DB_URL="sqlite:///./ci.db" STORAGE_BACKEND=local BUCKET=./data/uploads
+          nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > app.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/readyz >/dev/null && exit 0
+            sleep 1
+          done
+          cat app.log; exit 1
+      - name: Weak examples must fail, strong must pass
+        run: bash scripts/ci/check-password-policy.sh http://127.0.0.1:8000 "$PASSWORD_MIN_LENGTH"
