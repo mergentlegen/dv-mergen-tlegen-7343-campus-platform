@@ -1,0 +1,114 @@
+# CD for dv-mergen-tlegen-7343 (one k3s node, no open SSH/6443):
+#   push to main      -> build image, tag = short git SHA, push to ECR, deploy
+#   push of a v* tag  -> Environment prod (manual approval) -> promote the SAME image with the
+#                        semver tag (no rebuild), deploy
+#   rollback          -> re-run the release of the previous v* tag (or `gh workflow run cd.yml --ref vX.Y.Z`)
+# AWS access: GitHub OIDC -> role dv-mergen-tlegen-7343-github-actions (Terraform), no keys/secrets.
+# Deploy: SSM Run Command -> scripts/cd/deploy-on-node.sh on the node (kubectl apply -k, rollout status,
+# automatic rollout undo on failure).
+name: cd
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch: {} # run it on a v* tag ref to redeploy that release
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: cd-prod
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-central-1
+  AWS_ROLE_ARN: arn:aws:iam::360831508573:role/dv-mergen-tlegen-7343-github-actions
+  ECR_REGISTRY: 360831508573.dkr.ecr.eu-central-1.amazonaws.com
+  ECR_REPOSITORY: dv-mergen-tlegen-7343-campus-app
+  NODE_INSTANCE_ID: i-09b59c7bfc56fdf56
+
+jobs:
+  deploy-main:
+    name: deploy-main (git SHA)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          role-session-name: dv-mergen-tlegen-7343-cd-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Build and push image (tag = short git SHA)
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker
+        run: |
+          set -euo pipefail
+          mkdir -p "$DOCKER_CONFIG"
+          tag=$(git rev-parse --short=7 HEAD)
+          echo "IMAGE_TAG=$tag" >> "$GITHUB_ENV"
+          if aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$tag" >/dev/null 2>&1; then
+            echo "image $tag already in ECR (immutable tags): skip build"
+            exit 0
+          fi
+          docker build --provenance=false --sbom=false -t "$ECR_REGISTRY/$ECR_REPOSITORY:$tag" .
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$tag"
+      - name: Deploy to k3s via SSM
+        run: scripts/cd/ssm-deploy.sh "$GITHUB_SHA" "$IMAGE_TAG"
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          url=http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com
+          curl -fsS "$url/readyz"; echo
+          curl -fsS "$url/info" | tee /dev/stderr | grep -q "\"version\":\"$IMAGE_TAG\""
+
+  release:
+    name: release (semver, prod approval)
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: prod
+      url: http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          role-session-name: dv-mergen-tlegen-7343-release-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Promote the tested image to the semver tag (no rebuild)
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a semver tag: $GITHUB_REF_NAME"; exit 1; }
+          sha_tag=$(git rev-parse --short=7 HEAD)
+          semver=${GITHUB_REF_NAME#v}
+          echo "IMAGE_TAG=$semver" >> "$GITHUB_ENV"
+          if aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$semver" >/dev/null 2>&1; then
+            echo "image $semver already exists (re-run / rollback): deploy it as is"
+            exit 0
+          fi
+          if ! aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$sha_tag" >/dev/null 2>&1; then
+            echo "commit $sha_tag was never built on main: building it now"
+            mkdir -p "$DOCKER_CONFIG"
+            docker build --provenance=false --sbom=false -t "$ECR_REGISTRY/$ECR_REPOSITORY:$sha_tag" .
+            aws ecr get-login-password | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+            docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$sha_tag"
+          fi
+          manifest=$(aws ecr batch-get-image --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$sha_tag" \
+            --accepted-media-types application/vnd.docker.distribution.manifest.v2+json --query 'images[0].imageManifest' --output text)
+          aws ecr put-image --repository-name "$ECR_REPOSITORY" --image-tag "$semver" --image-manifest "$manifest" \
+            --image-manifest-media-type application/vnd.docker.distribution.manifest.v2+json --query 'image.imageId' --output text
+          echo "$sha_tag promoted to $semver"
+      - name: Deploy to k3s via SSM
+        run: scripts/cd/ssm-deploy.sh "$GITHUB_SHA" "$IMAGE_TAG"
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          url=http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com
+          curl -fsS "$url/readyz"; echo
+          curl -fsS "$url/info" | tee /dev/stderr | grep -q "\"version\":\"$IMAGE_TAG\""
