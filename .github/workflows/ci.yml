@@ -96,7 +96,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build image
-        run: docker build -t "campus-app:${GITHUB_SHA}" .
+        # Anonymous pulls from Docker Hub: credentials preset on the runner were rejected (401).
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker-anonymous
+        run: |
+          mkdir -p "$DOCKER_CONFIG"
+          docker build -t "campus-app:${GITHUB_SHA}" .
       - name: Report image size and user
         run: docker image inspect "campus-app:${GITHUB_SHA}" --format 'size={{.Size}} bytes user={{.Config.User}}'
       - name: Install trivy ${{ env.TRIVY_VERSION }}

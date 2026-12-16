@@ -22,6 +22,7 @@ resources:
   - mysql-statefulset.yaml
   - mysql-networkpolicy.yaml
   - mysql-backup-cronjob.yaml
+  - mysql-exporter.yaml
 
 # Scripts for the MySQL init / backup / restore jobs (fixed name: also used by k8s/jobs/).
 configMapGenerator:

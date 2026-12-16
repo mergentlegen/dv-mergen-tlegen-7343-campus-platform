@@ -1,0 +1,64 @@
+# Alerts of the dv-mergen-tlegen-7343 platform. Variant thresholds:
+# alert_error_rate_pct = 1 (5xx > 1 %), alert_p95_ms = 500.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: dv-mergen-tlegen-7343-alerts
+  namespace: dv-mergen-tlegen-7343
+spec:
+  groups:
+    - name: dv-mergen-tlegen-7343-app
+      rules:
+        - record: dv_mergen_tlegen_7343:http_5xx_ratio_pct:rate5m
+          expr: |
+            100 * (sum(rate(http_requests_total{namespace="dv-mergen-tlegen-7343",route!="/metrics",status=~"5.."}[5m])) or vector(0))
+              / sum(rate(http_requests_total{namespace="dv-mergen-tlegen-7343",route!="/metrics"}[5m]))
+        - record: dv_mergen_tlegen_7343:http_p95_ms:rate5m
+          expr: |
+            1000 * histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{namespace="dv-mergen-tlegen-7343",route!="/metrics"}[5m])))
+        - alert: DvMergenTlegen7343HighErrorRate
+          expr: dv_mergen_tlegen_7343:http_5xx_ratio_pct:rate5m > 1
+          for: 2m
+          labels: { severity: critical, project: dv-mergen-tlegen-7343 }
+          annotations:
+            summary: "5xx error rate {{ $value | printf \"%.2f\" }} % > 1 % (variant threshold)"
+            runbook: "kubectl -n dv-mergen-tlegen-7343 get pods; logs of the app; /readyz checks db and storage"
+        - alert: DvMergenTlegen7343HighLatencyP95
+          expr: dv_mergen_tlegen_7343:http_p95_ms:rate5m > 500
+          for: 5m
+          labels: { severity: warning, project: dv-mergen-tlegen-7343 }
+          annotations:
+            summary: "p95 latency {{ $value | printf \"%.0f\" }} ms > 500 ms (variant threshold)"
+            runbook: "check CPU throttling / HPA (kubectl get hpa) and MySQL load"
+        - alert: DvMergenTlegen7343AppDown
+          expr: sum(up{namespace="dv-mergen-tlegen-7343",service="dv-mergen-tlegen-7343-app"}) == 0 or absent(up{namespace="dv-mergen-tlegen-7343",service="dv-mergen-tlegen-7343-app"})
+          for: 1m
+          labels: { severity: critical, project: dv-mergen-tlegen-7343 }
+          annotations:
+            summary: "no app replica can be scraped"
+        - alert: DvMergenTlegen7343HpaAtMax
+          expr: kube_horizontalpodautoscaler_status_current_replicas{namespace="dv-mergen-tlegen-7343"} >= kube_horizontalpodautoscaler_spec_max_replicas{namespace="dv-mergen-tlegen-7343"}
+          for: 10m
+          labels: { severity: warning, project: dv-mergen-tlegen-7343 }
+          annotations:
+            summary: "HPA {{ $labels.horizontalpodautoscaler }} at max replicas for 10 min"
+    - name: dv-mergen-tlegen-7343-mysql
+      rules:
+        - alert: DvMergenTlegen7343MySQLDown
+          expr: max(mysql_up{namespace="dv-mergen-tlegen-7343"}) < 1 or absent(mysql_up{namespace="dv-mergen-tlegen-7343"})
+          for: 1m
+          labels: { severity: critical, project: dv-mergen-tlegen-7343 }
+          annotations:
+            summary: "MySQL does not answer the exporter"
+            runbook: "kubectl -n dv-mergen-tlegen-7343 describe pod dv-mergen-tlegen-7343-mysql-0; ops/restore.sh if data is lost"
+        - alert: DvMergenTlegen7343BackupFailed
+          expr: kube_job_status_failed{namespace="dv-mergen-tlegen-7343",job_name=~"dv-mergen-tlegen-7343-mysql-backup.*"} > 0
+          labels: { severity: warning, project: dv-mergen-tlegen-7343 }
+          annotations:
+            summary: "backup job {{ $labels.job_name }} failed"
+        - alert: DvMergenTlegen7343BackupMissing
+          expr: time() - max(kube_cronjob_status_last_successful_time{namespace="dv-mergen-tlegen-7343",cronjob="dv-mergen-tlegen-7343-mysql-backup"}) > 26 * 3600
+          labels: { severity: warning, project: dv-mergen-tlegen-7343 }
+          annotations:
+            summary: "no successful MySQL backup for more than 26 h"

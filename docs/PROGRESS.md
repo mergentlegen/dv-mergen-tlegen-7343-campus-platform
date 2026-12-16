@@ -14,7 +14,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 | 4. k3s app + MySQL | #4 | #16 | done | 2026-12-16 |
 | 5. DB roles, backups | #5 | #17 | done | 2026-12-16 |
 | 6. Secrets (SSM → ESO) | #6 | #18 | done | 2026-12-16 |
-| 7. Monitoring | #7 | — | — | |
+| 7. Monitoring | #7 | #19 | done | 2026-12-17 |
 | 8. Logging | #8 | — | — | |
 | 9. CD, releases | #9 | — | — | |
 | 10. Ops scripts | #10 | — | — | |
@@ -77,9 +77,9 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [ ] IaC scan must also cover `terraform/` and `k8s/` once they exist (same job, scans whole repo)
 
 ### 9. Monitoring (1.5)
-- [ ] Prometheus scrapes app, node, mysqld-exporter
-- [ ] Grafana RED dashboard JSON in repo
-- [ ] alerts: 5xx > 1%, p95 > 500 ms, + one more; one fired on purpose
+- [x] kube-prometheus-stack 96.3.1 (trimmed, retention 3d/3GB) scrapes both app replicas, node-exporter, kubelet, kube-state-metrics, mysqld-exporter — `docs/evidence/stage-07-monitoring.md`
+- [x] Grafana RED dashboard JSON in repo (`k8s/monitoring/dashboards/`), admin password from SSM via ESO — `docs/evidence/stage-07-monitoring.md`
+- [x] 7 alerts incl. 5xx > 1 %, p95 > 500 ms, AppDown, MySQLDown, backups; MySQL stopped on purpose → AppDown + MySQLDown firing in Alertmanager, resolved — `docs/evidence/stage-07-monitoring.md`
 
 ### 10. Logging (1)
 - [ ] Fluent Bit → CloudWatch Logs, retention 7 days (why)
