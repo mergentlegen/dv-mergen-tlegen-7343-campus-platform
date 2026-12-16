@@ -1,0 +1,52 @@
+#!/bin/bash
+# Bootstrap of the k3s node (rendered by Terraform, runs once at first boot).
+set -euo pipefail
+exec > >(tee -a /var/log/${prefix}-bootstrap.log) 2>&1
+echo "bootstrap start $(date -u +%FT%TZ)"
+
+hostnamectl set-hostname ${prefix}-k3s-node-1
+
+# 1. kubelet ECR credential provider: images are pulled with the instance role,
+#    no registry passwords or imagePullSecrets in the cluster.
+CP_DIR=/var/lib/rancher/credentialprovider
+mkdir -p "$CP_DIR/bin"
+curl -fsSL -o "$CP_DIR/bin/ecr-credential-provider" \
+  "https://artifacts.k8s.io/binaries/cloud-provider-aws/${ecr_credential_provider_version}/linux/amd64/ecr-credential-provider-linux-amd64"
+echo "${ecr_credential_provider_sha256}  $CP_DIR/bin/ecr-credential-provider" | sha256sum -c -
+chmod 0755 "$CP_DIR/bin/ecr-credential-provider"
+cat > "$CP_DIR/config.yaml" <<CFG
+apiVersion: kubelet.config.k8s.io/v1
+kind: CredentialProviderConfig
+providers:
+  - name: ecr-credential-provider
+    matchImages:
+      - "${ecr_registry}"
+    defaultCacheDuration: "12h"
+    apiVersion: credentialprovider.kubelet.k8s.io/v1
+    env:
+      - name: AWS_REGION
+        value: ${region}
+CFG
+
+# 2. k3s single node (pinned version). Traefik = ingress on 80/443,
+#    local-path = PVCs on the root EBS volume, metrics-server = HPA.
+mkdir -p /etc/rancher/k3s
+cat > /etc/rancher/k3s/config.yaml <<CFG
+write-kubeconfig-mode: "0600"
+node-name: ${prefix}-k3s-node-1
+kubelet-arg:
+  - "image-credential-provider-config=$CP_DIR/config.yaml"
+  - "image-credential-provider-bin-dir=$CP_DIR/bin"
+CFG
+curl -fsSL https://get.k3s.io -o /tmp/k3s-install.sh
+INSTALL_K3S_VERSION="${k3s_version}" sh /tmp/k3s-install.sh
+
+# 3. Wait until the node is Ready.
+for i in $(seq 1 60); do
+  if k3s kubectl get node ${prefix}-k3s-node-1 2>/dev/null | grep -q " Ready"; then
+    break
+  fi
+  sleep 5
+done
+k3s kubectl get nodes -o wide
+echo "bootstrap done $(date -u +%FT%TZ)"
