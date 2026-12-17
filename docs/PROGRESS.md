@@ -16,7 +16,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 | 6. Secrets (SSM → ESO) | #6 | #18 | done | 2026-12-16 |
 | 7. Monitoring | #7 | #19 | done | 2026-12-17 |
 | 8. Logging | #8 | #20 | done | 2026-12-17 |
-| 9. CD, releases | #9 | — | — | |
+| 9. CD, releases | #9 | #21, #22, #23 | done | 2026-12-17 |
 | 10. Ops scripts | #10 | — | — | |
 | 11. Docs, report | #11 | — | — | |
 
@@ -33,7 +33,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [x] squash-only merges, secret scanning + push protection
 - [~] ≥ 8 merged PRs over several days (now: 2 — #12, #13 on 2026-12-14)
 - [x] conventional commit PR titles (squash title = PR title)
-- [ ] ≥ 3 semver tags + GitHub Releases + `CHANGELOG.md`
+- [~] ≥ 3 semver tags + GitHub Releases + `CHANGELOG.md` — v1.0.0 released 2026-12-17
 - [x] `.gitignore` covers `.env`, `*.tfstate*`, `.terraform/`, `*.tfvars`, `*.pem`, `*.key`
 - [x] gitleaks clean on full history — CI job `gitleaks` (`fetch-depth: 0`), `docs/evidence/stage-02-ci-gates.md`
 
@@ -45,7 +45,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 
 ### 4. Docker & registry (1.5)
 - [x] multi-stage non-root image ~111 MiB; `id` in pod: uid=10001(app) — `docs/evidence/stage-04-k8s.md`
-- [~] ECR tags: git SHA (`3731e7c`, `d65d383`), immutable repo, never `latest`; semver with the first release
+- [x] ECR tags: git SHA from main + semver `1.0.0` on the same digest, immutable repo, never `latest` — `docs/evidence/stage-09-cd.md`
 - [x] `compose.yaml` works locally (app + MySQL) — `docs/evidence/stage-01-compose-local.md` (PR #13)
 
 ### 5. Orchestration (2.5)
@@ -86,8 +86,8 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [x] Logs Insights query by `request_id` from the `X-Request-Id` header → 1 record (pod, path, status, duration) — `docs/evidence/stage-08-logging.md`
 
 ### 11. CI/CD (2)
-- [~] PR CI done (stage 2) · CD on main (SHA tag) · release on `v*` via `prod` approval
-- [ ] documented rollback
+- [x] PR CI (stage 2) · CD on main (SHA tag, run 50014507311) · release `v1.0.0` via `prod` approval by mergentlegen (run 50014877628) — `docs/evidence/stage-09-cd.md`
+- [x] documented rollback (`k8s/README.md`); automatic rollback of a broken release under load, 17162×200 — `docs/evidence/stage-09-cd.md`
 - [~] OIDC role created (main / v* / prod only) — used in stage 9; no keys in GitHub secrets
 - [x] Environment `prod` with required reviewer, tags `v*` only
 
