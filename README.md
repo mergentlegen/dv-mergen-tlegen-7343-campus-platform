@@ -13,6 +13,81 @@ Click **Use this template** to create your own repository (public, so it works
 as a portfolio). Read your course's final-project assignment for the exact
 requirements and your personal variant.
 
+## This deployment (AWS, variant `dv-mergen-tlegen-7343`)
+
+| | |
+|---|---|
+| Live URL | http://ec2-3-77-3-120.eu-central-1.compute.amazonaws.com (running until the defence on 2026-12-19, then torn down) |
+| Report | [REPORT.md](REPORT.md) · evidence in [docs/evidence/](docs/evidence/) · progress [docs/PROGRESS.md](docs/PROGRESS.md) |
+| Decisions | [docs/adr/](docs/adr/README.md) (0001–0005) |
+| Cost | [docs/cost.md](docs/cost.md): ≈ $77/month while running, about $10 for the whole project |
+| Releases | [CHANGELOG.md](CHANGELOG.md) · [GitHub Releases](https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/releases) |
+| Demo video | _link added after recording_ |
+
+Variant: theme **Transport routes** · prefix `dv-mergen-tlegen-7343` · VPC `10.96.0.0/16` · **MySQL** self-hosted · ClickHouse no · **k3s, 1 node** · logs **Fluent Bit → CloudWatch Logs** · passwords min **13**, symbol not required · HPA CPU **50 %** · alerts 5xx > **1 %**, p95 > **500 ms** · backups `26 2 * * *` UTC, **14 days**.
+
+### Architecture
+
+```mermaid
+flowchart LR
+  user([Users]) -->|"HTTP :80"| eip
+  dev([Owner laptop]) -.->|"SSM Session Manager<br/>(no SSH, 6443 closed)"| k3snode
+
+  subgraph aws["AWS eu-central-1 — account resources tagged Project=dv-mergen-tlegen-7343"]
+    subgraph vpc["VPC 10.96.0.0/16"]
+      subgraph pub["PUBLIC subnet 10.96.1.0/24 — SG inbound 80/443 only"]
+        eip[Elastic IP] --> traefik
+        subgraph k3snode["EC2 t3.large · k3s single node · instance profile (no keys)"]
+          traefik[Traefik Ingress] --> svc[Service ClusterIP]
+          svc --> app1[app pod] & app2[app pod]
+          hpa["HPA 2–5, CPU 50%"] -.-> app1
+          app1 & app2 -->|"3306, NetworkPolicy"| mysql[("MySQL 8.4<br/>StatefulSet + PVC<br/>ClusterIP only")]
+          eso[External Secrets<br/>Operator] -->|K8s Secrets| app1
+          cron["Backup CronJob<br/>26 2 * * * UTC"] --> mysql
+          prom["Prometheus + Alertmanager<br/>+ Grafana RED"] -.->|scrape| app1 & mysqlexp[mysqld-exporter]
+          fb[Fluent Bit DaemonSet]
+        end
+      end
+      subgraph priv["PRIVATE subnet 10.96.2.0/24 — no route to the internet"]
+        reserved["reserved: no workloads yet<br/>(DB VM / VPC endpoints later)"]
+      end
+    end
+    ecr[("ECR<br/>immutable, SHA + semver tags")]
+    ssm[(SSM Parameter Store<br/>SecureString)]
+    s3b[(S3 db-backups<br/>14-day lifecycle)]
+    s3f[(S3 app-files)]
+    cw[(CloudWatch Logs<br/>7-day retention)]
+  end
+
+  gh["GitHub Actions<br/>CI gates · CD"] -->|"OIDC role, push image"| ecr
+  gh -->|"ssm send-command<br/>kubectl apply on node"| k3snode
+  k3snode -->|pull| ecr
+  eso -->|GetParameter| ssm
+  cron -->|mysqldump.gz + sha256| s3b
+  app1 -->|attachments| s3f
+  fb -->|PutLogEvents| cw
+```
+
+What runs where, and why:
+- **Everything stateful and private stays inside the VPC.** The app pods, MySQL, monitoring and the log shipper run on one k3s node, which is the variant. The only public entry is Traefik on port 80/443. MySQL is a `ClusterIP` Service behind a NetworkPolicy, and the security group has no 3306, 22 or 6443.
+- **AWS managed services hold only what must outlive the node**: images (ECR), secrets (SSM), backups and attachments (S3), logs (CloudWatch).
+  - The node reaches them with its **instance role**.
+  - GitHub reaches AWS only through a short-lived **OIDC** role.
+  - No access key exists anywhere.
+- **Why no NAT, ALB or EKS:** they would cost about $130/month more and protect nothing that the security group does not already protect. The trade-offs are written down in [ADR 0001](docs/adr/0001-k3s-single-node-public-subnet.md).
+
+### Deploy, release, roll back
+
+- **Deploy**: merge a PR into `main`. CD builds `:<sha>`, pushes it to ECR and deploys it through SSM. Smoke test: `/info` reports the SHA.
+- **Release**: run `git tag vX.Y.Z && git push origin vX.Y.Z`, then approve in Environment **prod**. The same digest is re-tagged `X.Y.Z` and deployed.
+- **Roll back** — any of these:
+  - automatic, when the rollout fails;
+  - push or re-run an older release tag;
+  - `kubectl -n dv-mergen-tlegen-7343 rollout undo deploy/dv-mergen-tlegen-7343-app`.
+
+  Details are in [k8s/README.md](k8s/README.md#delivery-cd-and-rollback).
+- **From zero**: see [Deploy from zero](#deploy-from-zero) below.
+
 ## What the app does
 
 - Stores **transport routes** (title, description) in a relational database:

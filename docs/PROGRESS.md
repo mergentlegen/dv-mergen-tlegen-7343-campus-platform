@@ -18,7 +18,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 | 8. Logging | #8 | #20 | done | 2026-12-17 |
 | 9. CD, releases | #9 | #21, #22, #23 | done | 2026-12-17 |
 | 10. Ops scripts | #10 | #24 | done | 2026-12-17 |
-| 11. Docs, report | #11 | — | — | |
+| 11. Docs, report | #11 | #25, #26, #27 | done except video + `final` tag | 2026-12-17 |
 
 ## Report areas (20 pts)
 
@@ -31,9 +31,9 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 ### 2. Git workflow (1.5)
 - [x] `main` protected: PR required, check `test` required, no force-push, admins included — `docs/evidence/stage-01-repo-setup.md`
 - [x] squash-only merges, secret scanning + push protection
-- [~] ≥ 8 merged PRs over several days (now: 2 — #12, #13 on 2026-12-14)
+- [x] ≥ 8 merged PRs over several days: 16 (#12–#27) on 2026-12-14, 16 and 17
 - [x] conventional commit PR titles (squash title = PR title)
-- [~] ≥ 3 semver tags + GitHub Releases + `CHANGELOG.md` — v1.0.0 released 2026-12-17
+- [x] ≥ 3 semver tags + GitHub Releases + `CHANGELOG.md`: v1.0.0, v1.1.0, v1.2.0 (all via `prod` approval); `final` tag after the video link
 - [x] `.gitignore` covers `.env`, `*.tfstate*`, `.terraform/`, `*.tfvars`, `*.pem`, `*.key`
 - [x] gitleaks clean on full history — CI job `gitleaks` (`fetch-depth: 0`), `docs/evidence/stage-02-ci-gates.md`
 
@@ -74,7 +74,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 ### 8. Security checks (1.5)
 - [x] gitleaks · Trivy image HIGH/CRITICAL · pip-audit · IaC scan · password-policy job — all required checks — `docs/security-gates.md`
 - [x] one PR blocked by a gate + fix — PR #14 (pip-audit, pytest 8.3.5 → 9.0.3), `docs/evidence/stage-02-ci-gates.md`
-- [ ] IaC scan must also cover `terraform/` and `k8s/` once they exist (same job, scans whole repo)
+- [x] IaC scan covers `terraform/` and `k8s/` (job `iac-scan` scans the whole repo)
 
 ### 9. Monitoring (1.5)
 - [x] kube-prometheus-stack 96.3.1 (trimmed, retention 3d/3GB) scrapes both app replicas, node-exporter, kubelet, kube-state-metrics, mysqld-exporter — `docs/evidence/stage-07-monitoring.md`
@@ -88,7 +88,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 ### 11. CI/CD (2)
 - [x] PR CI (stage 2) · CD on main (SHA tag, run 50014507311) · release `v1.0.0` via `prod` approval by mergentlegen (run 50014877628) — `docs/evidence/stage-09-cd.md`
 - [x] documented rollback (`k8s/README.md`); automatic rollback of a broken release under load, 17162×200 — `docs/evidence/stage-09-cd.md`
-- [~] OIDC role created (main / v* / prod only) — used in stage 9; no keys in GitHub secrets
+- [x] OIDC role (main / v* / prod only), used by every CD run; no keys in GitHub secrets — ADR 0005
 - [x] Environment `prod` with required reviewer, tags `v*` only
 
 ### 12. IaC (1.5)
@@ -98,16 +98,17 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [x] state not in git (local, `.gitignore`)
 
 ### 13. Documentation (1)
-- [ ] README: diagram, deploy from zero, rollback, links, video
-- [ ] ≥ 4 ADRs
-- [ ] cost estimate + teardown proof
-- [ ] demo video 3–5 min
+- [x] `REPORT.md` following the course template (student ID + video link still to fill)
+- [x] README: Mermaid architecture diagram, deploy / release / rollback, deploy from zero, links (video link pending)
+- [x] 5 ADRs in `docs/adr/` (k3s/network, logging, secrets, backups, CD)
+- [x] `docs/cost.md` (≈ $77/month, Price List API) + destroy proof `docs/evidence/stage-11-destroy-apply.md`; final teardown after the defence
+- [ ] demo video 3–5 min (owner records; link into README + REPORT, then tag `final`)
 
 ## Penalties — must stay clean
 - [x] no real secret in history / images / CI logs (check every PR with gitleaks)
-- [ ] DB not reachable from internet (prove in stage 3/4)
+- [x] DB not reachable from internet: mysql client ERROR 2003 (stage 4), ports closed after the rebuild (stage 11)
 - [x] no managed DB
-- [~] variant parameters visible everywhere (theme + app policy done in #13, CI policy check in #14, rest per stage)
+- [x] variant parameters applied everywhere — table in `REPORT.md` section 0
 
 ## Notes for next stages
 - Dependabot alert: `pytest < 9.0.3` (GHSA-6w46-j5rx-g56g, medium) — will surface in pip-audit (stage 2).
