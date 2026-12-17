@@ -40,6 +40,7 @@ fi
 if ! kubectl -n "$NS" rollout status "deploy/$DEPLOY" --timeout=300s; then
   echo "== rollout of $TAG failed: automatic rollback to the previous ReplicaSet" >&2
   kubectl -n "$NS" rollout undo "deploy/$DEPLOY"
+  kubectl -n "$NS" annotate deploy "$DEPLOY" --overwrite kubernetes.io/change-cause="automatic rollback after failed $TAG" >/dev/null
   kubectl -n "$NS" rollout status "deploy/$DEPLOY" --timeout=300s || true
   exit 1
 fi
