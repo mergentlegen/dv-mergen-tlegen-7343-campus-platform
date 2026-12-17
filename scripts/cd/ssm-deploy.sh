@@ -10,8 +10,9 @@ SHA=$1 TAG=$2
 : "${NODE_INSTANCE_ID:?}" "${AWS_REGION:?}"
 URL="https://raw.githubusercontent.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/$SHA/scripts/cd/deploy-on-node.sh"
 
+# The SSM document runs /bin/sh (dash): only POSIX options here, the script itself runs in bash.
 params=$(jq -nc --arg url "$URL" --arg sha "$SHA" --arg tag "$TAG" \
-  '{commands: ["set -euo pipefail", "f=$(mktemp)", "curl -fsSL \($url) -o $f", "bash $f \($sha) \($tag)"], executionTimeout: ["900"]}')
+  '{commands: ["set -eu", "f=$(mktemp)", "curl -fsSL \($url) -o $f", "bash $f \($sha) \($tag)"], executionTimeout: ["900"]}')
 cmd=$(aws ssm send-command --instance-ids "$NODE_INSTANCE_ID" --document-name AWS-RunShellScript \
   --comment "dv-mergen-tlegen-7343 deploy $TAG" --parameters "$params" --query Command.CommandId --output text)
 echo "SSM command $cmd sent to $NODE_INSTANCE_ID"

@@ -64,6 +64,16 @@ variable "ecr_credential_provider_sha256" {
   default     = "f05b9d72cfd73782e75943d746172cbad5bc89a0e42b0cd98b784565f1bfe33e"
 }
 
+variable "github_oidc_subject_repo" {
+  description = <<-EOT
+    Repository part of the GitHub OIDC `sub` claim. This repository uses GitHub's immutable
+    subject format `owner@owner_id/repo@repo_id` (see GET /repos/{repo}/actions/oidc/customization/sub),
+    so the trust survives renames and cannot be claimed by a re-created repo with the same name.
+  EOT
+  type        = string
+  default     = "mergentlegen@212345820/dv-mergen-tlegen-7343-campus-platform@1496501314"
+}
+
 variable "github_repo" {
   description = "owner/name of the GitHub repository allowed to assume the CI role."
   type        = string
