@@ -17,16 +17,16 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 | 7. Monitoring | #7 | #19 | done | 2026-12-17 |
 | 8. Logging | #8 | #20 | done | 2026-12-17 |
 | 9. CD, releases | #9 | #21, #22, #23 | done | 2026-12-17 |
-| 10. Ops scripts | #10 | — | — | |
+| 10. Ops scripts | #10 | #24 | done | 2026-12-17 |
 | 11. Docs, report | #11 | — | — | |
 
 ## Report areas (20 pts)
 
 ### 1. Linux operations (1)
-- [ ] `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh` with `set -euo pipefail`, usage, non-zero exit codes
+- [x] `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh` with `set -euo pipefail`, usage, exit codes 0/1/2/3 tested — `docs/evidence/stage-10-ops.md`
 - [x] backups scheduled at `26 2 * * *` UTC (CronJob, timeZone Etc/UTC) — `docs/evidence/stage-05-database.md`
 - [x] VM bootstrap automated (user data installs k3s + ECR credential provider) — `docs/evidence/stage-03-terraform.md`
-- [ ] README troubleshooting section
+- [x] README troubleshooting section (symptom → cause → check) + Operations section — `docs/evidence/stage-10-ops.md`
 
 ### 2. Git workflow (1.5)
 - [x] `main` protected: PR required, check `test` required, no force-push, admins included — `docs/evidence/stage-01-repo-setup.md`
@@ -64,7 +64,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [x] `validate_password` length 13, special_char_count 0 (short / no-upper / no-digit rejected) — `docs/evidence/stage-05-database.md`
 - [x] `/api/admin/check-password` enforces 13 / no symbol — PR #13, test `test_password_policy_variant`
 - [x] backups to S3 on schedule, lifecycle 14 days, sha256 alongside — `docs/evidence/stage-05-database.md`
-- [x] restore tested from S3 into `campus_restore`: rows + CHECKSUM identical — `docs/evidence/stage-05-database.md`
+- [x] restore tested from S3 into `campus_restore` (stage 5) and into live `campus` after deleting all routes: data back, healthy — `docs/evidence/stage-10-ops.md`
 
 ### 7. Secret management (1.5)
 - [x] all secrets in SSM Parameter Store SecureString (set by the owner, never printed)

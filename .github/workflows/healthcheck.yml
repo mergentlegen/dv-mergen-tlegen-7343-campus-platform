@@ -1,0 +1,21 @@
+# Scheduled external health check of the public endpoint (ops/healthcheck.sh --http-only).
+# A failed run is the signal (GitHub notifies the repo owner). The in-cluster alerts are in
+# k8s/monitoring/alert-rules.yaml; this checks the platform from the outside.
+name: healthcheck
+
+on:
+  schedule:
+    - cron: "17 * * * *" # hourly, UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  healthcheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: ops/healthcheck.sh --http-only
+        run: ops/healthcheck.sh --http-only
