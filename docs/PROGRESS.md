@@ -94,7 +94,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 ### 12. IaC (1.5)
 - [x] Terraform: network, VM/k3s, ECR, buckets+lifecycle, SG, secret placeholders — `terraform/`, `docs/evidence/stage-03-terraform.md`
 - [x] clean plan after apply (exit 0); variables/outputs documented in `terraform/README.md` — `docs/evidence/stage-03-terraform.md`
-- [ ] destroy + apply proof
+- [x] destroy + apply proof (47 destroyed → 47 added, platform via `ops/bootstrap.sh`, data restored, clean plan, CD green) — `docs/evidence/stage-11-destroy-apply.md`
 - [x] state not in git (local, `.gitignore`)
 
 ### 13. Documentation (1)
@@ -115,7 +115,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - After a merge, the other open PR must be updated with main (strict checks).
 
 ## Live platform (created 2026-12-16 07:45 UTC)
-- node `i-09b59c7bfc56fdf56`, EIP `63.190.97.89`, URL `http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com`
+- node `i-06611a51eec739124`, EIP `3.77.3.120`, URL `http://ec2-3-77-3-120.eu-central-1.compute.amazonaws.com` (since destroy + apply on 2026-12-17)
 - cost ≈ $2.5/day (t3.large) — tear down after the defence (2026-12-19)
 - SSM parameters set by the owner on 2026-12-16 (version 2; app-rw-password rotated to version 3)
 - MySQL: roles campus_admin/rw/ro, users admin/app_rw/app_ro; rotation runbook in `k8s/README.md` (init job → rollout restart → discard job)

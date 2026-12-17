@@ -138,7 +138,8 @@ Requirements: AWS CLI (profile `dv-mergen`) + Session Manager plugin, Terraform 
 ```bash
 terraform -chdir=terraform init
 terraform -chdir=terraform apply             # VPC, node (k3s via user data), ECR, S3, IAM/OIDC, SSM placeholders, log group
-# the owner writes the real secrets (never into git), e.g. for each name in
+# the owner writes the real secrets (never into git); MySQL passwords: >= 13 chars, upper+lower+digit;
+# app/secret-key: >= 32 chars (e.g. python3 -c 'import secrets; print(secrets.token_urlsafe(48))'). For each name in
 # app/secret-key mysql/{root,admin,app-rw,app-ro,exporter}-password grafana/admin-password:
 aws ssm put-parameter --name /dv-mergen-tlegen-7343/<name> --type SecureString --overwrite --value "<value>"
 ops/bootstrap.sh                             # Helm (ESO, monitoring, logging) → CD run → MySQL roles → healthcheck
