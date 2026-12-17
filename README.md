@@ -131,6 +131,22 @@ course and variant:
 Keep the app code mostly as it is: you're graded on how you build, ship, secure
 and run it, not on new features.
 
+## Deploy from zero
+
+Requirements: AWS CLI (profile `dv-mergen`) + Session Manager plugin, Terraform ≥ 1.9, kubectl, Helm, gh (logged in as the repo owner).
+
+```bash
+terraform -chdir=terraform init
+terraform -chdir=terraform apply             # VPC, node (k3s via user data), ECR, S3, IAM/OIDC, SSM placeholders, log group
+# the owner writes the real secrets (never into git), e.g. for each name in
+# app/secret-key mysql/{root,admin,app-rw,app-ro,exporter}-password grafana/admin-password:
+aws ssm put-parameter --name /dv-mergen-tlegen-7343/<name> --type SecureString --overwrite --value "<value>"
+ops/bootstrap.sh                             # Helm (ESO, monitoring, logging) → CD run → MySQL roles → healthcheck
+ops/restore.sh --key mysql/campus-<ts>.sql.gz --target campus --yes   # data, if there is a backup
+```
+
+After that every merge to `main` deploys automatically, and every `vX.Y.Z` tag deploys after approval in Environment `prod`. Rollback is described in [`k8s/README.md`](k8s/README.md#delivery-cd-and-rollback).
+
 ## Operations (`ops/`)
 
 These scripts run from the operator's machine. They need the AWS CLI with profile `dv-mergen`. Cluster commands go to the node through SSM Run Command, so no SSH and no kubeconfig are needed. All of them use `set -euo pipefail` and print usage with `-h`. Exit codes: `0` ok · `1` check/operation failed · `2` usage error · `3` missing tool or AWS access.
@@ -139,6 +155,7 @@ These scripts run from the operator's machine. They need the AWS CLI with profil
 |---|---|
 | `ops/healthcheck.sh [--http-only] [--url URL]` | `/healthz`, `/readyz` (db + storage), `/info`, p95-style latency check (< 500 ms); full mode adds node/app/MySQL readiness and the age of the last S3 backup (< 26 h) |
 | `ops/backup.sh` | On-demand backup: creates a Job from the nightly CronJob, waits for it, then checks that the S3 object and its sha256 exist |
+| `ops/bootstrap.sh` | Deploy from zero on a freshly applied node (see above) |
 | `ops/restore.sh [--key latest\|mysql/campus-<ts>.sql.gz] [--target campus_restore\|campus --yes]` | Restore from S3. By default it is a non-destructive drill into `campus_restore` with row-count and checksum comparison. `--target campus --yes` is a real restore: the app is stopped, the tables are replaced, and the app is started again |
 
 Schedules:
@@ -151,11 +168,11 @@ Schedules:
 
 ## Troubleshooting
 
-Start with `ops/healthcheck.sh`: it shows which layer fails. Cluster access for the commands below: `aws ssm start-session --target i-09b59c7bfc56fdf56`, then `sudo -i` and `kubectl ...`. Alternatively, use the API tunnel described in `k8s/README.md`.
+Start with `ops/healthcheck.sh`: it shows which layer fails. Cluster access for the commands below: `aws ssm start-session --target $(terraform -chdir=terraform output -raw node_instance_id)`, then `sudo -i` and `kubectl ...`. Alternatively, use the API tunnel described in `k8s/README.md`.
 
 | Symptom | Likely cause | What to check / do |
 |---|---|---|
-| Site times out | node down, SG/EIP changed | `aws ec2 describe-instance-status --instance-ids i-09b59c7bfc56fdf56`; `terraform plan` should show no changes |
+| Site times out | node down, SG/EIP changed | `aws ec2 describe-instance-status --instance-ids <node_instance_id>`; `terraform plan` should show no changes |
 | `503` from every URL | no ready app pod (Traefik has no endpoints) | `kubectl -n dv-mergen-tlegen-7343 get pods`; `curl …/readyz` shows which check fails |
 | `/readyz` → `"db": false` | MySQL down or wrong password | `kubectl -n dv-mergen-tlegen-7343 get pod dv-mergen-tlegen-7343-mysql-0`; `kubectl logs` of it; after a password change in SSM, run the rotation steps in `k8s/README.md` |
 | `/readyz` → `"storage": false` | S3 access from the node role | `aws iam simulate-principal-policy` on `dv-mergen-tlegen-7343-node-role` for `s3:PutObject` on the files bucket; IMDS hop limit must be 2 |

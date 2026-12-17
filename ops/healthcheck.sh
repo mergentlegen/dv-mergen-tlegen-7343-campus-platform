@@ -4,6 +4,7 @@
 # usage: ops/healthcheck.sh [--http-only] [--url URL]
 #   default: HTTP checks + cluster checks via SSM + age of the last backup in S3
 #   --http-only: only the public HTTP checks (used by the scheduled GitHub workflow)
+#   the URL comes from --url, $APP_URL or the running instance (AWS lookup)
 # exit: 0 healthy | 1 a check failed | 2 usage | 3 missing tool / AWS access
 set -euo pipefail
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
@@ -11,7 +12,7 @@ cd "$(dirname "$SELF")"
 # shellcheck source=ops/lib.sh
 . ./lib.sh
 
-usage() { sed -n '2,8p' "$SELF" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,9p' "$SELF" | sed 's/^# \{0,1\}//'; exit 2; }
 HTTP_ONLY=0
 while [ $# -gt 0 ]; do
   case $1 in
@@ -23,6 +24,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 need curl jq
+[ -n "$APP_URL" ] || need_aws # looks up the URL of the running node
 
 failed=0
 check() { # check <name> <command...>
