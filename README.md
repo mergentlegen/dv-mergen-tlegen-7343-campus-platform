@@ -130,3 +130,41 @@ course and variant:
 
 Keep the app code mostly as it is: you're graded on how you build, ship, secure
 and run it, not on new features.
+
+## Operations (`ops/`)
+
+These scripts run from the operator's machine. They need the AWS CLI with profile `dv-mergen`. Cluster commands go to the node through SSM Run Command, so no SSH and no kubeconfig are needed. All of them use `set -euo pipefail` and print usage with `-h`. Exit codes: `0` ok · `1` check/operation failed · `2` usage error · `3` missing tool or AWS access.
+
+| Script | What it does |
+|---|---|
+| `ops/healthcheck.sh [--http-only] [--url URL]` | `/healthz`, `/readyz` (db + storage), `/info`, p95-style latency check (< 500 ms); full mode adds node/app/MySQL readiness and the age of the last S3 backup (< 26 h) |
+| `ops/backup.sh` | On-demand backup: creates a Job from the nightly CronJob, waits for it, then checks that the S3 object and its sha256 exist |
+| `ops/restore.sh [--key latest\|mysql/campus-<ts>.sql.gz] [--target campus_restore\|campus --yes]` | Restore from S3. By default it is a non-destructive drill into `campus_restore` with row-count and checksum comparison. `--target campus --yes` is a real restore: the app is stopped, the tables are replaced, and the app is started again |
+
+Schedules:
+
+| What | When (UTC) | Where |
+|---|---|---|
+| MySQL backup → S3 (kept 14 days by the bucket lifecycle) | `26 2 * * *` | CronJob `dv-mergen-tlegen-7343-mysql-backup` |
+| External health check | `17 * * * *` | `.github/workflows/healthcheck.yml` (`ops/healthcheck.sh --http-only`) |
+| In-cluster alerts (5xx > 1 %, p95 > 500 ms, app/MySQL down, backup failed/missing) | every 30 s | `k8s/monitoring/alert-rules.yaml` |
+
+## Troubleshooting
+
+Start with `ops/healthcheck.sh`: it shows which layer fails. Cluster access for the commands below: `aws ssm start-session --target i-09b59c7bfc56fdf56`, then `sudo -i` and `kubectl ...`. Alternatively, use the API tunnel described in `k8s/README.md`.
+
+| Symptom | Likely cause | What to check / do |
+|---|---|---|
+| Site times out | node down, SG/EIP changed | `aws ec2 describe-instance-status --instance-ids i-09b59c7bfc56fdf56`; `terraform plan` should show no changes |
+| `503` from every URL | no ready app pod (Traefik has no endpoints) | `kubectl -n dv-mergen-tlegen-7343 get pods`; `curl …/readyz` shows which check fails |
+| `/readyz` → `"db": false` | MySQL down or wrong password | `kubectl -n dv-mergen-tlegen-7343 get pod dv-mergen-tlegen-7343-mysql-0`; `kubectl logs` of it; after a password change in SSM, run the rotation steps in `k8s/README.md` |
+| `/readyz` → `"storage": false` | S3 access from the node role | `aws iam simulate-principal-policy` on `dv-mergen-tlegen-7343-node-role` for `s3:PutObject` on the files bucket; IMDS hop limit must be 2 |
+| Pod `ImagePullBackOff` | tag not in ECR / credential provider | `aws ecr describe-images --repository-name dv-mergen-tlegen-7343-campus-app`; the CD rolls a broken tag back automatically |
+| Pod `CreateContainerConfigError` | Secret missing | `kubectl -n dv-mergen-tlegen-7343 get externalsecret` (must be `SecretSynced`); check the SSM parameter exists |
+| `ExternalSecret` not synced | IAM / parameter name | `kubectl describe externalsecret …`; the node role may read only `/dv-mergen-tlegen-7343/*` |
+| CD job: `Not authorized to perform sts:AssumeRoleWithWebIdentity` | OIDC `sub` mismatch | `gh api repos/<repo>/actions/oidc/customization/sub`; the trust uses the immutable subject (`terraform/variables.tf: github_oidc_subject_repo`) |
+| CD job fails at "Deploy to k3s via SSM" | rollout failed → already rolled back | read the SSM output in the job log; `kubectl rollout history deploy/dv-mergen-tlegen-7343-app` |
+| Alert `DvMergenTlegen7343BackupMissing` / `BackupFailed` | backup job failed | `kubectl -n dv-mergen-tlegen-7343 get jobs`; `kubectl logs job/<name> -c dump` / `-c upload`; run `ops/backup.sh` |
+| Data lost or corrupted | — | `ops/restore.sh` (drill) to verify a backup first, then `ops/restore.sh --key <key> --target campus --yes` |
+| No logs in CloudWatch | Fluent Bit / IAM | `kubectl -n dv-mergen-tlegen-7343-logging logs ds/dv-mergen-tlegen-7343-fluent-bit`; the log group must exist (Terraform) |
+| HPA shows `<unknown>` | metrics-server warming up | wait 1–2 min; `kubectl top pods -n dv-mergen-tlegen-7343` |
