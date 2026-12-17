@@ -31,20 +31,20 @@ Variant: theme **Transport routes** · prefix `dv-mergen-tlegen-7343` · VPC `10
 ```mermaid
 flowchart LR
   user([Users]) -->|"HTTP :80"| eip
-  dev([Owner laptop]) -.->|"SSM Session Manager<br/>(no SSH, 6443 closed)"| node
+  dev([Owner laptop]) -.->|"SSM Session Manager<br/>(no SSH, 6443 closed)"| k3snode
 
   subgraph aws["AWS eu-central-1 — account resources tagged Project=dv-mergen-tlegen-7343"]
     subgraph vpc["VPC 10.96.0.0/16"]
       subgraph pub["PUBLIC subnet 10.96.1.0/24 — SG inbound 80/443 only"]
-        eip[Elastic IP] --> node
-        subgraph node["EC2 t3.large · k3s single node · instance profile (no keys)"]
+        eip[Elastic IP] --> traefik
+        subgraph k3snode["EC2 t3.large · k3s single node · instance profile (no keys)"]
           traefik[Traefik Ingress] --> svc[Service ClusterIP]
           svc --> app1[app pod] & app2[app pod]
-          hpa[HPA 2–5 @ CPU 50%] -.-> app1
-          app1 & app2 -->|"3306, NetworkPolicy"| mysql[(MySQL 8.4<br/>StatefulSet + PVC<br/>ClusterIP only)]
+          hpa["HPA 2–5, CPU 50%"] -.-> app1
+          app1 & app2 -->|"3306, NetworkPolicy"| mysql[("MySQL 8.4<br/>StatefulSet + PVC<br/>ClusterIP only")]
           eso[External Secrets<br/>Operator] -->|K8s Secrets| app1
-          cron[Backup CronJob<br/>26 2 * * * UTC] --> mysql
-          prom[Prometheus + Alertmanager<br/>+ Grafana RED] -.->|scrape| app1 & mysqlexp[mysqld-exporter]
+          cron["Backup CronJob<br/>26 2 * * * UTC"] --> mysql
+          prom["Prometheus + Alertmanager<br/>+ Grafana RED"] -.->|scrape| app1 & mysqlexp[mysqld-exporter]
           fb[Fluent Bit DaemonSet]
         end
       end
@@ -52,16 +52,16 @@ flowchart LR
         reserved["reserved: no workloads yet<br/>(DB VM / VPC endpoints later)"]
       end
     end
-    ecr[(ECR<br/>immutable, SHA + semver tags)]
+    ecr[("ECR<br/>immutable, SHA + semver tags")]
     ssm[(SSM Parameter Store<br/>SecureString)]
     s3b[(S3 db-backups<br/>14-day lifecycle)]
     s3f[(S3 app-files)]
     cw[(CloudWatch Logs<br/>7-day retention)]
   end
 
-  gh[GitHub Actions<br/>CI gates · CD] -->|"OIDC role, push image"| ecr
-  gh -->|"ssm send-command<br/>kubectl apply on node"| node
-  node -->|pull| ecr
+  gh["GitHub Actions<br/>CI gates · CD"] -->|"OIDC role, push image"| ecr
+  gh -->|"ssm send-command<br/>kubectl apply on node"| k3snode
+  k3snode -->|pull| ecr
   eso -->|GetParameter| ssm
   cron -->|mysqldump.gz + sha256| s3b
   app1 -->|attachments| s3f
