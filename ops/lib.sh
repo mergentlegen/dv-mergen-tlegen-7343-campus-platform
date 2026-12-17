@@ -10,8 +10,11 @@ export AWS_PROFILE="${AWS_PROFILE:-dv-mergen}"
 export AWS_REGION="${AWS_REGION:-eu-central-1}"
 PREFIX=dv-mergen-tlegen-7343
 NS=$PREFIX
-NODE_INSTANCE_ID="${NODE_INSTANCE_ID:-i-09b59c7bfc56fdf56}"
-APP_URL="${APP_URL:-http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com}"
+NODE_NAME=$PREFIX-k3s-node-1
+# Instance id and URL are looked up (they change after terraform destroy + apply);
+# NODE_INSTANCE_ID / APP_URL in the environment override the lookup.
+NODE_INSTANCE_ID="${NODE_INSTANCE_ID:-}"
+APP_URL="${APP_URL:-}"
 BACKUP_BUCKET="${BACKUP_BUCKET:-$PREFIX-db-backups}"
 
 log()  { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*"; }
@@ -26,6 +29,18 @@ need_aws() {
   need aws jq
   aws sts get-caller-identity --query Arn --output text >/dev/null 2>&1 \
     || { echo "no AWS access with profile $AWS_PROFILE" >&2; exit 3; }
+  discover
+}
+
+# Fills NODE_INSTANCE_ID and APP_URL from the running instance tagged Name=$NODE_NAME.
+discover() {
+  [ -n "$NODE_INSTANCE_ID" ] && [ -n "$APP_URL" ] && return 0
+  local found
+  found=$(aws ec2 describe-instances --filters "Name=tag:Name,Values=$NODE_NAME" "Name=instance-state-name,Values=running" \
+    --query 'Reservations[0].Instances[0].[InstanceId,PublicDnsName]' --output text 2>/dev/null) || found=""
+  [ -n "$found" ] && [ "$found" != "None	None" ] && [ "$found" != None ] || { echo "no running instance $NODE_NAME" >&2; exit 3; }
+  NODE_INSTANCE_ID=${NODE_INSTANCE_ID:-$(echo "$found" | cut -f1)}
+  APP_URL=${APP_URL:-http://$(echo "$found" | cut -f2)}
 }
 
 # node_run <timeout-seconds> <shell commands...>

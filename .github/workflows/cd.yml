@@ -27,7 +27,9 @@ env:
   AWS_ROLE_ARN: arn:aws:iam::360831508573:role/dv-mergen-tlegen-7343-github-actions
   ECR_REGISTRY: 360831508573.dkr.ecr.eu-central-1.amazonaws.com
   ECR_REPOSITORY: dv-mergen-tlegen-7343-campus-app
-  NODE_INSTANCE_ID: i-09b59c7bfc56fdf56
+  # set from Terraform outputs by ops/bootstrap.sh (`gh variable set`); not secrets
+  NODE_INSTANCE_ID: ${{ vars.NODE_INSTANCE_ID }}
+  APP_URL: ${{ vars.APP_URL }}
 
 jobs:
   deploy-main:
@@ -61,7 +63,7 @@ jobs:
       - name: Smoke test
         run: |
           set -euo pipefail
-          url=http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com
+          url=$APP_URL
           curl -fsS "$url/readyz"; echo
           curl -fsS "$url/info" | tee /dev/stderr | grep -q "\"version\":\"$IMAGE_TAG\""
 
@@ -71,7 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: prod
-      url: http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com
+      url: ${{ vars.APP_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
@@ -109,6 +111,6 @@ jobs:
       - name: Smoke test
         run: |
           set -euo pipefail
-          url=http://ec2-63-190-97-89.eu-central-1.compute.amazonaws.com
+          url=$APP_URL
           curl -fsS "$url/readyz"; echo
           curl -fsS "$url/info" | tee /dev/stderr | grep -q "\"version\":\"$IMAGE_TAG\""
