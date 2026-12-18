@@ -54,8 +54,8 @@ jobs:
           set -euo pipefail
           base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
           tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -fsSLO "$base/$tarball"
-          curl -fsSL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum -c -
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$tarball"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum -c -
           tar -xzf "$tarball" gitleaks && sudo mv gitleaks /usr/local/bin/
       - name: Scan git history for secrets
         run: gitleaks git --redact --no-banner --exit-code 1 .
@@ -84,8 +84,8 @@ jobs:
           set -euo pipefail
           base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
           tarball="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
-          curl -fsSLO "$base/$tarball"
-          curl -fsSL "$base/trivy_${TRIVY_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum -c -
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$tarball"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "$base/trivy_${TRIVY_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum -c -
           tar -xzf "$tarball" trivy && sudo mv trivy /usr/local/bin/
       - name: Scan IaC and manifests (Terraform, Kubernetes, Dockerfile)
         run: trivy config --severity HIGH,CRITICAL --exit-code 1 .
@@ -109,8 +109,8 @@ jobs:
           set -euo pipefail
           base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
           tarball="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
-          curl -fsSLO "$base/$tarball"
-          curl -fsSL "$base/trivy_${TRIVY_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum -c -
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$tarball"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "$base/trivy_${TRIVY_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum -c -
           tar -xzf "$tarball" trivy && sudo mv trivy /usr/local/bin/
       # Fails on any HIGH/CRITICAL that has a fix. OS packages without an
       # upstream fix are the accepted exception, see docs/security-gates.md.
