@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Student | Mergen Tlegen, ID: **TODO-student-id** |
+| Student | Mergen Tlegen (`dv-mergen-tlegen-7343`) |
 | Repository | https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform |
 | Final commit / tag | `final` → https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/releases/tag/final (commit shown on the tag page) |
 | Track | AWS, own account (Paid plan with credits), eu-central-1 |
-| Demo video | **TODO-video-link** |
+| Demo video | https://youtu.be/rVV4EdsiWak |
 | Live URL (if still running) | http://ec2-3-77-3-120.eu-central-1.compute.amazonaws.com (until the defence, 2026-12-19) |
 
 Evidence is command output saved as text in [docs/evidence/](https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/tree/main/docs/evidence), plus links to files, PRs and pipeline runs. Checklist by rubric: [docs/PROGRESS.md](https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/blob/main/docs/PROGRESS.md).
@@ -77,7 +77,7 @@ What runs where and why:
   - `enforce_admins: true`, force-push and deletion disabled;
   - squash merge only;
   - secret scanning and push protection enabled.
-- **PRs**: 16 merged, from #12 to #27, on 2026-12-14, 2026-12-16 and 2026-12-17. Each comes from an Issue and a branch, with a conventional-commit title: [closed PRs](https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/pulls?q=is%3Apr+is%3Amerged).
+- **PRs**: 19 merged, from #12 to #31 (#29 is an Issue), on 2026-12-14, 16, 17 and 18. Each comes from an Issue and a branch, with a conventional-commit title: [closed PRs](https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/pulls?q=is%3Apr+is%3Amerged).
 - **Releases**: [v1.0.0](https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/releases/tag/v1.0.0), [v1.1.0](https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/releases/tag/v1.1.0), [v1.2.0](https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/releases/tag/v1.2.0), plus the tag `final`. Each was approved in Environment `prod`. Changes are listed in [CHANGELOG.md](https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/blob/main/CHANGELOG.md).
 - **gitleaks on full history**:
   - The CI job `gitleaks` runs on every PR and push with `fetch-depth: 0`.

@@ -18,7 +18,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 | 8. Logging | #8 | #20 | done | 2026-12-17 |
 | 9. CD, releases | #9 | #21, #22, #23 | done | 2026-12-17 |
 | 10. Ops scripts | #10 | #24 | done | 2026-12-17 |
-| 11. Docs, report | #11 | #25, #26, #27 | done except video + `final` tag | 2026-12-17 |
+| 11. Docs, report | #11 | #25–#28, #30, #31 | done | 2026-12-19 |
 
 ## Report areas (20 pts)
 
@@ -31,7 +31,7 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 ### 2. Git workflow (1.5)
 - [x] `main` protected: PR required, check `test` required, no force-push, admins included — `docs/evidence/stage-01-repo-setup.md`
 - [x] squash-only merges, secret scanning + push protection
-- [x] ≥ 8 merged PRs over several days: 16 (#12–#27) on 2026-12-14, 16 and 17
+- [x] ≥ 8 merged PRs over several days: 19 (#12–#31) on 2026-12-14, 16, 17 and 18
 - [x] conventional commit PR titles (squash title = PR title)
 - [x] ≥ 3 semver tags + GitHub Releases + `CHANGELOG.md`: v1.0.0, v1.1.0, v1.2.0 (all via `prod` approval); `final` tag after the video link
 - [x] `.gitignore` covers `.env`, `*.tfstate*`, `.terraform/`, `*.tfvars`, `*.pem`, `*.key`
@@ -98,11 +98,11 @@ Evidence lives in `docs/evidence/`, decisions in `docs/adr/`.
 - [x] state not in git (local, `.gitignore`)
 
 ### 13. Documentation (1)
-- [x] `REPORT.md` following the course template (student ID + video link still to fill)
+- [x] `REPORT.md` following the course template
 - [x] README: Mermaid architecture diagram, deploy / release / rollback, deploy from zero, links (video link pending)
 - [x] 5 ADRs in `docs/adr/` (k3s/network, logging, secrets, backups, CD)
 - [x] `docs/cost.md` (≈ $77/month, Price List API) + destroy proof `docs/evidence/stage-11-destroy-apply.md`; final teardown after the defence
-- [ ] demo video 3–5 min (owner records; link into README + REPORT, then tag `final`)
+- [x] demo video: https://youtu.be/rVV4EdsiWak (README + REPORT)
 
 ## Penalties — must stay clean
 - [x] no real secret in history / images / CI logs (check every PR with gitleaks)

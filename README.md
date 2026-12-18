@@ -22,7 +22,7 @@ requirements and your personal variant.
 | Decisions | [docs/adr/](docs/adr/README.md) (0001–0005) |
 | Cost | [docs/cost.md](docs/cost.md): ≈ $77/month while running, about $10 for the whole project |
 | Releases | [CHANGELOG.md](CHANGELOG.md) · [GitHub Releases](https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/releases) |
-| Demo video | _link added after recording_ |
+| Demo video | https://youtu.be/rVV4EdsiWak |
 
 Variant: theme **Transport routes** · prefix `dv-mergen-tlegen-7343` · VPC `10.96.0.0/16` · **MySQL** self-hosted · ClickHouse no · **k3s, 1 node** · logs **Fluent Bit → CloudWatch Logs** · passwords min **13**, symbol not required · HPA CPU **50 %** · alerts 5xx > **1 %**, p95 > **500 ms** · backups `26 2 * * *` UTC, **14 days**.
 

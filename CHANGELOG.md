@@ -3,6 +3,15 @@
 All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 Each version is a git tag `vX.Y.Z` and a GitHub Release. The container image `dv-mergen-tlegen-7343-campus-app:X.Y.Z` is the `main` SHA image, promoted after approval in Environment `prod`.
 
+## [Unreleased] — tag `final`
+
+### Added
+- `ops/ui.sh` opens Grafana / Prometheus / Alertmanager on localhost through an SSM tunnel; `ops/find-request.sh` finds a request in CloudWatch Logs by `request_id`; `docs/demo.md` (#28).
+- Demo video link in README and REPORT (#31).
+
+### Fixed
+- CI tool downloads retry on transient network errors (#30, closes #29).
+
 ## [1.2.0] - 2026-12-17
 
 ### Added
@@ -43,6 +52,7 @@ First production release, deployed through Environment `prod` with approval.
 - Theme "Transport routes" and the variant password policy (min 13, no symbol required) (#13).
 - Project rules, progress checklist (#12).
 
+[Unreleased]: https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/compare/v1.2.0...final
 [1.2.0]: https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/mergentlegen/dv-mergen-tlegen-7343-campus-platform/releases/tag/v1.0.0
