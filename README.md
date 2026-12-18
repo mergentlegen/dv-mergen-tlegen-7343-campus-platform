@@ -232,6 +232,8 @@ These scripts run from the operator's machine. They need the AWS CLI with profil
 | `ops/healthcheck.sh [--http-only] [--url URL]` | `/healthz`, `/readyz` (db + storage), `/info`, p95-style latency check (< 500 ms); full mode adds node/app/MySQL readiness and the age of the last S3 backup (< 26 h) |
 | `ops/backup.sh` | On-demand backup: creates a Job from the nightly CronJob, waits for it, then checks that the S3 object and its sha256 exist |
 | `ops/bootstrap.sh` | Deploy from zero on a freshly applied node (see above) |
+| `ops/ui.sh [grafana\|prometheus\|alertmanager]` | Open a monitoring UI on `localhost` through an SSM tunnel (the UIs have ClusterIP Services only) |
+| `ops/find-request.sh <request_id> [minutes]` | Find one request in CloudWatch Logs by its `X-Request-Id` |
 | `ops/restore.sh [--key latest\|mysql/campus-<ts>.sql.gz] [--target campus_restore\|campus --yes]` | Restore from S3. By default it is a non-destructive drill into `campus_restore` with row-count and checksum comparison. `--target campus --yes` is a real restore: the app is stopped, the tables are replaced, and the app is started again |
 
 Schedules:
